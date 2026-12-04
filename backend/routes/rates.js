@@ -56,9 +56,14 @@ router.post('/seed', protect, adminOnly, async (req, res) => {
       { cardType:'FootLocker',  displayName:'Foot Locker',      category:'shopping', rates:{physical:710,ecode:700}, regions:['US'],           isFeatured:false, sortOrder:16 },
       { cardType:'Amex',        displayName:'American Express', category:'other',    rates:{physical:750,ecode:740}, regions:['US'],           isFeatured:false, sortOrder:17 },
     ];
-    await Rate.deleteMany({});
-    await Rate.insertMany(defaults);
-    res.json({ success: true, message: `${defaults.length} rates seeded successfully.` });
+    await Rate.bulkWrite(defaults.map(rate => ({
+      updateOne: {
+        filter: { cardType: rate.cardType },
+        update: { $setOnInsert: rate },
+        upsert: true
+      }
+    })));
+    res.json({ success: true, message: `${defaults.length} default rates checked.` });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 

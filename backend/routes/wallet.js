@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router();
-const axios = require('axios');
 const { protect } = require('../middleware/auth');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
@@ -64,73 +63,9 @@ router.delete('/bank/:id', protect, async (req, res) => {
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
 });
 
-// POST /api/wallet/withdraw
-router.post('/withdraw', protect, async (req, res) => {
-  try {
-    const { amount, bankAccountId } = req.body;
-    const withdrawAmount = parseInt(amount);
-    if (!withdrawAmount || withdrawAmount < 1000)
-      return res.status(400).json({ success: false, message: 'Minimum withdrawal is ₦1,000.' });
-
-    const user = await User.findById(req.user._id);
-    if (user.walletBalance < withdrawAmount)
-      return res.status(400).json({ success: false, message: 'Insufficient balance.' });
-
-    const bank = bankAccountId
-      ? user.bankAccounts.id(bankAccountId)
-      : user.bankAccounts.find(b => b.isPrimary);
-    if (!bank)
-      return res.status(400).json({ success: false, message: 'No bank account found. Please add one.' });
-
-    const balanceBefore = user.walletBalance;
-    user.walletBalance -= withdrawAmount;
-    await user.save();
-
-    const txRef = `FLQ-W-${Date.now()}`;
-    await Transaction.create({
-      user: user._id, type: 'debit', category: 'withdrawal',
-      amount: withdrawAmount, balanceBefore, balanceAfter: user.walletBalance,
-      description: `Withdrawal to ${bank.bankName} ****${bank.accountNumber.slice(-4)}`,
-      reference: txRef, status: 'pending'
-    });
-
-    // Flutterwave payout — only runs if real keys are configured
-    const flwKey = process.env.FLW_SECRET_KEY;
-    if (flwKey && !flwKey.includes('your_secret_key_here')) {
-      try {
-        await axios.post('https://api.flutterwave.com/v3/transfers', {
-          account_bank: bank.bankCode, account_number: bank.accountNumber,
-          amount: withdrawAmount, narration: `Fliqo - ${user.fullName}`,
-          currency: 'NGN', reference: txRef,
-          callback_url: `${process.env.BASE_URL}/api/wallet/withdrawal-callback`,
-          debit_currency: 'NGN'
-        }, { headers: { Authorization: `Bearer ${flwKey}` } });
-      } catch (flwErr) {
-        user.walletBalance += withdrawAmount;
-        await user.save();
-        console.error('FLW Error:', flwErr?.response?.data);
-        return res.status(500).json({ success: false, message: 'Payout failed. Balance restored.' });
-      }
-    } else {
-      console.log(`[DEV MODE] Withdrawal: ₦${withdrawAmount} → ${bank.bankName} ${bank.accountNumber}`);
-    }
-
-    res.json({
-      success: true,
-      message: 'Withdrawal initiated. Funds arrive within 60 seconds.',
-      reference: txRef, amount: withdrawAmount,
-      bank: `${bank.bankName} ****${bank.accountNumber.slice(-4)}`
-    });
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ success: false, message: 'Server error.' });
-  }
-});
-
-// POST /api/wallet/withdrawal-callback
-router.post('/withdrawal-callback', async (req, res) => {
-  console.log('FLW Webhook received:', req.body);
-  res.sendStatus(200);
+// Keep wallet balances intact until provider payouts can be reconciled.
+router.post('/withdraw', protect, (req, res) => {
+  res.status(503).json({ success: false, message: 'Bank withdrawals are currently unavailable.' });
 });
 
 module.exports = router;

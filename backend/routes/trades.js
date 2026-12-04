@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
@@ -9,29 +10,36 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) cb(null, true);
-    else cb(new Error('Images only'), false);
+    if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) cb(null, true);
+    else cb(Object.assign(new Error('Use a JPEG, PNG or WebP image.'), { status: 400 }), false);
   }
 });
 
 // POST /api/trades/submit
 router.post('/submit', protect, upload.single('cardImage'), async (req, res) => {
   try {
-    const { cardType, cardSubType, cardRegion, denomination, cardCode } = req.body;
-    if (!cardType || !denomination)
+    const { cardType, cardSubType = 'physical', cardRegion = 'US', cardCode } = req.body;
+    const denomination = Number(req.body.denomination);
+    if (typeof cardType !== 'string' || !Number.isFinite(denomination) || denomination <= 0)
       return res.status(400).json({ success: false, message: 'cardType and denomination required.' });
 
     const rateDoc = await Rate.findOne({ cardType, isActive: true });
     if (!rateDoc)
       return res.status(400).json({ success: false, message: 'Card type not supported.' });
 
+    if (!rateDoc.regions.includes(cardRegion) || !['physical', 'ecode'].includes(cardSubType))
+      return res.status(400).json({ success: false, message: 'Card region or format is unsupported.' });
+    if (cardSubType === 'physical' ? !req.file : typeof cardCode !== 'string' || !cardCode.trim())
+      return res.status(400).json({ success: false, message: 'Provide a card image or e-code for the selected format.' });
+
     const ratePerDollar = cardSubType === 'ecode' ? rateDoc.rates.ecode : rateDoc.rates.physical;
     if (!ratePerDollar)
       return res.status(400).json({ success: false, message: 'Rate not available.' });
 
-    const nairaAmount = Math.round(parseFloat(denomination) * ratePerDollar);
+    const nairaAmount = Math.round(denomination * ratePerDollar);
+    if (!Number.isSafeInteger(nairaAmount) || nairaAmount <= 0)
+      return res.status(400).json({ success: false, message: 'Card amount is outside the supported range.' });
 
-    // In production: upload req.file to Cloudinary and store the URL
     let cardImageUrl = null;
     if (req.file) {
       cardImageUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
@@ -41,7 +49,7 @@ router.post('/submit', protect, upload.single('cardImage'), async (req, res) => 
       user: req.user._id, cardType,
       cardSubType: cardSubType || 'physical',
       cardRegion: cardRegion || 'US',
-      denomination: parseFloat(denomination),
+      denomination: denomination,
       cardCode, cardImageUrl, ratePerDollar, nairaAmount, status: 'pending'
     });
 
@@ -75,7 +83,8 @@ router.get('/my', protect, async (req, res) => {
 router.get('/:id', protect, async (req, res) => {
   try {
     const trade = await Trade.findOne({
-      $or: [{ _id: req.params.id }, { tradeId: req.params.id }],
+      ...(mongoose.isObjectIdOrHexString(req.params.id)
+        ? { _id: req.params.id } : { tradeId: req.params.id }),
       user: req.user._id
     });
     if (!trade) return res.status(404).json({ success: false, message: 'Trade not found.' });

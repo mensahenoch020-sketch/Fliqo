@@ -1,181 +1,42 @@
-# Fliqo 🟢
-**Nigeria's fastest gift card trading app**
+# Fliqo
 
-Trade Amazon, iTunes, Steam, Google Play, Xbox, Target, Uber and 20+ gift cards for Naira in under 60 seconds.
+Fliqo is a Nigerian gift-card trading app. Customers verify their phone, submit US gift cards for review, and see approved credits in their Fliqo wallet.
 
----
+## Local setup
 
-## Project Structure
+Use Node.js 24 and a MongoDB replica set or MongoDB Atlas. Phone verification and trade approval use MongoDB transactions.
 
-```
-fliqo/
-├── frontend/
-│   ├── fliqo-app.html              ← Main app (onboarding + dashboard + wallet)
-│   └── assets/
-│       └── cards/                  ← Add your gift card images here
-│           ├── amazon.jpg
-│           ├── itunes.jpg
-│           ├── steam.jpg
-│           ├── google-play.jpg
-│           ├── xbox.jpg
-│           ├── playstation.jpg
-│           ├── target.jpg
-│           ├── walmart.jpg
-│           ├── uber.jpg
-│           ├── nike.jpg
-│           ├── sephora.jpg
-│           ├── nordstrom.jpg
-│           ├── razer.jpg
-│           ├── ebay.jpg
-│           ├── bestbuy.jpg
-│           ├── footlocker.jpg
-│           └── amex.jpg
-│
-└── backend/
-    ├── server.js
-    ├── package.json
-    ├── railway.json
-    ├── .env.example
-    ├── models/
-    │   ├── User.js
-    │   ├── Trade.js
-    │   ├── Transaction.js
-    │   └── Rate.js
-    ├── middleware/
-    │   └── auth.js
-    └── routes/
-        ├── auth.js
-        ├── trades.js
-        ├── wallet.js
-        ├── rates.js
-        ├── cards.js
-        ├── referrals.js
-        └── admin.js
-```
-
----
-
-## Gift Card Images
-
-Download each image from Google Images and save to `frontend/assets/cards/`:
-
-| Filename | Search term |
-|----------|-------------|
-| `amazon.jpg` | Amazon gift card |
-| `itunes.jpg` | iTunes gift card |
-| `steam.jpg` | Steam gift card |
-| `google-play.jpg` | Google Play gift card |
-| `xbox.jpg` | Xbox gift card |
-| `playstation.jpg` | PlayStation gift card |
-| `target.jpg` | Target gift card |
-| `walmart.jpg` | Walmart gift card |
-| `uber.jpg` | Uber gift card |
-| `nike.jpg` | Nike gift card |
-| `sephora.jpg` | Sephora gift card |
-| `nordstrom.jpg` | Nordstrom gift card |
-| `razer.jpg` | Razer Gold gift card |
-| `ebay.jpg` | eBay gift card |
-| `bestbuy.jpg` | Best Buy gift card |
-| `footlocker.jpg` | Foot Locker gift card |
-| `amex.jpg` | American Express gift card |
-
-> Cards show a colored gradient fallback if images are missing — so the app still looks good without them.
-
----
-
-## Backend Setup
-
-```bash
+```sh
 cd backend
-npm install
+npm ci
 cp .env.example .env
-# Fill in your MongoDB, Flutterwave, and Twilio keys
-npm run dev
+npm start
 ```
 
-API runs on **http://localhost:5000**
+Set `MONGODB_URI` and a long, randomly generated `JWT_SECRET` in `backend/.env`. Open http://localhost:5000. In local development the OTP is printed in the server console. In production, configure Twilio to deliver OTPs.
 
-### Seed card rates (run once after first deploy)
-```
-POST /api/rates/seed
-Authorization: Bearer YOUR_ADMIN_TOKEN
-```
+## Railway
 
----
+Connect the service to this GitHub repository and use the **repository root** as the Railway source root. The root Dockerfile installs the API dependencies and packages the frontend with the API. If the service uses an explicit Railway config path, set it to `/railway.json`. Clear any old start-command override that targets a different directory. The app listens on Railway's `PORT`, and `/health` returns HTTP 200 once MongoDB is connected.
 
-## API Endpoints
+Set the following in the service's Railway Variables tab.
 
-### Auth
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | /api/auth/register | Create account, sends OTP |
-| POST | /api/auth/verify-otp | Verify OTP, returns JWT token |
-| POST | /api/auth/login | Login, returns JWT token |
-| POST | /api/auth/resend-otp | Resend OTP |
-| GET  | /api/auth/me | Get current user (auth required) |
-
-### Trades
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | /api/trades/submit | Submit gift card trade |
-| GET  | /api/trades/my | User trade history |
-| GET  | /api/trades/:id | Single trade details |
-| POST | /api/trades/:id/dispute | Dispute a trade |
-
-### Wallet
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET  | /api/wallet/balance | Get wallet balance |
-| GET  | /api/wallet/transactions | Transaction history |
-| GET  | /api/wallet/banks | List Nigerian banks |
-| POST | /api/wallet/add-bank | Add bank account |
-| DELETE | /api/wallet/bank/:id | Remove bank account |
-| POST | /api/wallet/withdraw | Withdraw to bank (Flutterwave) |
-
-### Rates
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET  | /api/rates | All live rates (public) |
-| GET  | /api/rates/calculate | Calculate payout amount |
-| PUT  | /api/rates/:id | Update rate (admin only) |
-| POST | /api/rates/seed | Seed default rates (admin only) |
-
-### Admin
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET  | /api/admin/dashboard | Stats overview |
-| GET  | /api/admin/trades | All trades with filters |
-| PUT  | /api/admin/trades/:id/approve | Approve trade → credits wallet |
-| PUT  | /api/admin/trades/:id/reject | Reject trade |
-| GET  | /api/admin/users | All users |
-| PUT  | /api/admin/users/:id/toggle | Activate/deactivate user |
-
----
-
-## Deploy to Railway
-
-1. Push this repo to GitHub
-2. Go to **railway.app** → New Project → Deploy from GitHub repo
-3. Select the **backend** folder as root directory
-4. Add environment variables (copy from `.env.example`)
-5. Deploy — Railway auto-detects Node.js via NIXPACKS
-
-**Frontend:** Host `frontend/` as a static site on Railway, Vercel, or Netlify.
-
----
-
-## Environment Variables
-
-| Variable | What it is |
-|----------|-----------|
-| `MONGODB_URI` | MongoDB Atlas connection string |
-| `JWT_SECRET` | Secret key for JWT tokens (make it long and random) |
-| `FLW_SECRET_KEY` | Flutterwave secret key (for bank payouts) |
-| `TWILIO_ACCOUNT_SID` | Twilio account SID (for OTP SMS) |
+| Variable | Value |
+| --- | --- |
+| `MONGODB_URI` | Connection URI for a MongoDB replica set or Atlas database reachable from the service |
+| `JWT_SECRET` | Long, randomly generated JWT secret |
+| `TWILIO_ACCOUNT_SID` | Twilio account SID |
 | `TWILIO_AUTH_TOKEN` | Twilio auth token |
-| `TWILIO_PHONE_NUMBER` | Your Twilio phone number |
-| `FRONTEND_URL` | Your frontend domain (for CORS) |
+| `TWILIO_PHONE_NUMBER` | Twilio sender configured to reach your users |
 
----
+If you use a separate frontend origin, set `FRONTEND_URL` to that origin. The bundled frontend uses the same origin by default.
 
-Built for Nigeria 🇳🇬
+## Manage rates and trades
+
+1. Create and verify your operator account. Set that verified user's `role` to `admin` in MongoDB, then sign in.
+2. Use the admin bearer token to call `POST /api/rates/seed`. This inserts missing default rates and preserves existing rows. Review the defaults before accepting cards.
+3. Review evidence using `GET /api/admin/trades?status=pending`. Approve with `PUT /api/admin/trades/:id/approve`, or reject with `PUT /api/admin/trades/:id/reject` and a JSON body containing `reason`. Use the MongoDB `_id` for these admin calls. Approval records a wallet credit in the same transaction as the status update.
+
+## Launch status
+
+Bank withdrawals are disabled. Live payouts still need Flutterwave transfer reconciliation, authenticated callback handling, and end-to-end testing against the provider's test environment. Trade review is manual through the admin API.
