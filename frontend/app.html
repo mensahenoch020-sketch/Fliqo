@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Fliqo App · Gift card trading</title>
-  <link rel="stylesheet" href="/app.css?v=app-1">
-  <script src="/app.js?v=app-1" defer></script>
+  <link rel="stylesheet" href="/palette.css">
+  <link rel="stylesheet" href="/app.css?v=jade-1">
+  <script src="/app.js?v=jade-1" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -23,7 +24,7 @@
     <a href="#market" data-route="market" data-icon="grid">Market</a>
     <a href="#sell" id="sell-nav" data-route="sell" data-icon="plus" hidden>Sell</a>
     <a href="#activity" id="activity-nav" data-route="activity" data-icon="activity" hidden>Activity</a>
-    <a href="#more" id="more-nav" data-route="more" data-icon="more" hidden>More</a>
+    <a href="#more" id="more-nav" data-route="settings" data-icon="settings" hidden>Settings</a>
   </nav>
   <main>
     <noscript><p class="browser-note">Open Fliqo in Safari or Chrome with JavaScript enabled to sign in and view your wallet.</p></noscript>
@@ -84,7 +85,7 @@
         <h1 id="view-title">Wallet</h1>
       </div>
       <section class="settings-menu" data-panel="more" hidden>
-        <a href="#settings" data-route="settings" data-icon="settings">Profile and settings</a>
+        <a href="#settings" data-route="settings" data-icon="settings">Settings</a>
         <a href="#calculator" data-route="calculator" data-icon="calculator">Rate calculator</a>
         <a href="#banking" data-route="banking" data-icon="bank">Bank accounts</a>
         <a href="#rewards" data-route="rewards" data-icon="gift">Referral rewards</a>
@@ -123,9 +124,17 @@
       </div>
       <form id="trade" tabindex="-1" data-panel="sell" hidden>
         <h2>Submit a card for review</h2>
-        <label>Card<select name="cardType" required></select></label>
-        <label>Region<select name="cardRegion" required></select></label>
-        <label>Format<select name="cardSubType"><option value="physical">Physical card</option><option value="ecode">E-code</option></select></label>
+        <div class="trade-formats" role="group" aria-label="Card format">
+          <button type="button" data-trade-format="physical" aria-pressed="true">Physical card</button>
+          <button type="button" data-trade-format="ecode" aria-pressed="false">E-code</button>
+        </div>
+        <label hidden>Card<select name="cardType" required></select></label>
+        <label hidden>Country<select name="cardRegion" required></select></label>
+        <label hidden>Format<select name="cardSubType"><option value="physical">Physical card</option><option value="ecode">E-code</option></select></label>
+        <div class="picker-fields">
+          <button type="button" id="pick-brand" class="picker-trigger" aria-haspopup="dialog"><span>Gift card</span><strong id="selected-brand">Select a brand</strong></button>
+          <button type="button" id="pick-variant" class="picker-trigger" aria-haspopup="dialog"><span>Country and format</span><strong id="selected-variant">Select an option</strong></button>
+        </div>
         <label><span id="amount-label">Card value</span><input name="denomination" type="number" min="0.01" step="0.01" required></label>
         <div class="amount-options" id="trade-amount-options" role="group" aria-label="Suggested trade amounts"></div>
         <p class="quote" id="quote" role="status">Choose a card, country and amount for an estimate.</p>
@@ -152,22 +161,49 @@
           <button>Save bank account</button>
         </form>
       </article>
-      <section id="settings" aria-labelledby="settings-title" data-panel="settings" hidden>
+      <section class="settings-home" data-panel="settings" hidden>
+        <div class="profile-summary">
+          <span class="profile-initial" id="profile-initial" aria-hidden="true">F</span>
+          <div><strong id="profile-name">Your account</strong><small id="profile-phone"></small></div>
+        </div>
+        <div class="settings-menu">
+          <a href="#profile" data-route="profile" data-icon="person">Profile</a>
+          <a href="#notifications" data-route="notifications" data-icon="bell">Notifications</a>
+          <a href="#security" data-route="security" data-icon="lock">Security</a>
+          <a href="#identity" data-route="identity" data-icon="shield">Identity verification</a>
+          <a href="#display" data-route="display" data-icon="sun">Display &amp; accessibility</a>
+          <a href="#help" data-route="help" data-icon="help">Contact support</a>
+          <button type="button" id="request-deletion" data-icon="trash">Request account deletion</button>
+          <a href="#more" data-route="more" data-icon="more">More tools</a>
+        </div>
+      </section>
+      <section id="settings" aria-labelledby="settings-title" data-panel="profile" hidden>
         <form id="profile-form">
-          <h2 id="settings-title">Profile and settings</h2>
+          <h2 id="settings-title">Profile</h2>
           <label>Full name<input name="fullName" autocomplete="name" maxlength="100" required></label>
           <label>Email<input name="email" type="email" autocomplete="email" maxlength="254"></label>
           <label>Phone number<input name="phone" readonly></label>
           <button>Save profile</button>
         </form>
       </section>
-      <article data-panel="settings" hidden>
+      <article data-panel="security" hidden>
+        <h2>Account security</h2>
+        <p id="phone-status"></p>
+        <button type="button" id="security-logout" data-icon="logout">Log out of this device</button>
+      </article>
+      <article data-panel="display" hidden>
+        <h2>Appearance</h2>
+        <label>Theme<select id="appearance"><option value="system">Match device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <p>Fliqo follows your device’s reduced-motion setting.</p>
+      </article>
+      <article data-panel="identity" hidden>
         <h2>Identity verification</h2>
         <p id="identity-status"></p>
-        <p>NIN, BVN and ID checks will be available when Fliqo connects a verification provider. For your privacy, keep those details out of support messages.</p>
+        <p>NIN, BVN and ID checks will be available when Fliqo connects a verification provider. Keep those details out of support messages.</p>
       </article>
       <article data-panel="notifications" hidden>
         <h2>Notifications</h2>
+        <label class="notification-setting"><input type="checkbox" id="notification-shortcut" checked> Show notifications shortcut on Wallet</label>
         <ul class="activity-list" id="notifications"></ul>
       </article>
       <article data-panel="rewards" hidden>
@@ -209,6 +245,14 @@
     </section>
 
   </main>
+  <dialog id="trade-picker" class="picker-dialog" aria-labelledby="picker-title">
+    <div class="picker-head">
+      <h2 id="picker-title">Select gift card</h2>
+      <form method="dialog"><button type="submit">Close</button></form>
+    </div>
+    <label>Search options<input id="picker-search" type="search" autocomplete="off"></label>
+    <ul id="picker-results"></ul>
+  </dialog>
 
 </body>
 </html>

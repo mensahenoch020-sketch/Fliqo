@@ -219,6 +219,10 @@ function unitRate(card, region, format) {
 }
 
 function updateQuote() {
+  const chosen = trade.cardType.selectedOptions[0];
+  const regionName = countryNames[trade.cardRegion.value];
+  $('selected-brand').textContent = chosen?.textContent || 'Select a brand';
+  $('selected-variant').textContent = regionName ? regionName + ' · ' + formatLabel(trade.cardSubType.value) : 'Select an option';
   const card = rates.find(rate => rate.cardType === trade.cardType.value);
   const region = trade.cardRegion.value;
   const amount = trade.denomination.valueAsNumber;
@@ -240,7 +244,14 @@ function updateRegions(preferred = trade.cardRegion.value) {
   updateQuote();
 }
 
+function formatLabel(format) {
+  return format === 'ecode' ? 'E-code' : 'Physical card';
+}
+
 function updateEvidence() {
+  document.querySelectorAll('[data-trade-format]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.tradeFormat === trade.cardSubType.value));
+  });
   const physical = trade.cardSubType.value === 'physical';
   $('image-field').hidden = trade.cardImage.disabled = !physical;
   trade.cardImage.required = physical;
@@ -251,6 +262,10 @@ trade.cardType.addEventListener('change', () => updateRegions());
 trade.cardRegion.addEventListener('change', updateQuote);
 trade.denomination.addEventListener('input', updateQuote);
 trade.cardSubType.addEventListener('change', () => { updateEvidence(); updateQuote(); });
+document.querySelectorAll('[data-trade-format]').forEach(button => button.addEventListener('click', () => {
+  trade.cardSubType.value = button.dataset.tradeFormat;
+  trade.cardSubType.dispatchEvent(new Event('change'));
+}));
 updateEvidence();
 action($('trade'), 'submit', async () => {
   const result = await api('/trades/submit', new FormData($('trade')), true);
@@ -278,6 +293,69 @@ function selectCard(cardType, region, format) {
   navigate('sell');
   $('trade').focus();
 }
+
+const tradePicker = $('trade-picker');
+let pickerKind = 'brand';
+
+function renderTradePicker() {
+  const query = $('picker-search').value.trim().toLowerCase();
+  const selected = trade.cardType.value;
+  const format = trade.cardSubType.value;
+  const options = pickerKind === 'brand'
+    ? [...trade.cardType.options].map(option => ({ value: option.value, title: option.textContent }))
+    : [...trade.cardRegion.options].map(option => {
+      const rate = unitRate(rates.find(card => card.cardType === selected), option.value, format);
+      return {
+        value: option.value, title: option.textContent + ' · ' + formatLabel(format),
+        detail: rate > 0 ? money.format(rate) + ' per ' + currencies[option.value] : 'No published rate'
+      };
+    });
+
+  const rows = options.filter(option => option.title.toLowerCase().includes(query)).map(option => {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'picker-option';
+    const label = document.createElement('strong');
+    label.textContent = option.title;
+    button.append(label);
+    if (option.detail) {
+      const detail = document.createElement('small');
+      detail.textContent = option.detail;
+      button.append(detail);
+    }
+    button.addEventListener('click', () => {
+      const field = pickerKind === 'brand' ? trade.cardType : trade.cardRegion;
+      field.value = option.value;
+      field.dispatchEvent(new Event('change'));
+      tradePicker.close();
+      if (pickerKind === 'brand') openTradePicker('variant');
+    });
+    row.append(button);
+    return row;
+  });
+  $('picker-results').replaceChildren(...rows);
+  if (!rows.length) list('picker-results', [], 'No matching options.');
+}
+
+function openTradePicker(kind) {
+  pickerKind = kind;
+  $('picker-title').textContent = kind === 'brand' ? 'Select a gift card' : 'Select a country';
+  $('picker-search').value = '';
+  renderTradePicker();
+  tradePicker.showModal();
+}
+
+$('pick-brand').addEventListener('click', () => openTradePicker('brand'));
+$('pick-variant').addEventListener('click', () => openTradePicker('variant'));
+$('picker-search').addEventListener('input', renderTradePicker);
+tradePicker.addEventListener('click', event => {
+  if (event.target === tradePicker) {
+    const box = tradePicker.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom) tradePicker.close();
+  }
+});
 
 function renderMarket() {
   const query = $('card-search').value.trim().toLowerCase();
@@ -376,6 +454,10 @@ async function refreshSettings(verifiedProfile) {
   fields.fullName.value = profile.user.fullName || '';
   fields.email.value = profile.user.email || '';
   fields.phone.value = profile.user.phone || '';
+  $('profile-name').textContent = profile.user.fullName || 'Your account';
+  $('profile-initial').textContent = (profile.user.fullName || 'F').trim().charAt(0).toUpperCase();
+  $('profile-phone').textContent = profile.user.phone || '';
+  $('phone-status').textContent = profile.user.isVerified ? 'Your phone number is verified.' : 'Your phone number is awaiting verification.';
   admin = profile.user.role === 'admin';
   $('admin-nav').hidden = !authenticated || !admin;
   if (admin) await refreshReviews();
@@ -406,6 +488,8 @@ action($('profile-form'), 'submit', async () => {
   const { fullName, email } = Object.fromEntries(new FormData($('profile-form')));
   const result = await api('/auth/me', { fullName, email }, true, 'PATCH');
   $('notice').textContent = 'Profile saved.';
+  $('profile-name').textContent = result.user.fullName;
+  $('profile-initial').textContent = result.user.fullName.charAt(0).toUpperCase();
   $('profile-form').elements.fullName.value = result.user.fullName;
   $('profile-form').elements.email.value = result.user.email;
 });
@@ -589,7 +673,8 @@ const navLinks = [...document.querySelectorAll('.app-nav [data-route]')];
 const titles = {
   wallet: 'Wallet', sell: 'Sell a card', activity: 'Activity', settings: 'Settings',
   notifications: 'Notifications', rewards: 'Rewards', help: 'Support', admin: 'Admin',
-  banking: 'Bank accounts', more: 'More'
+  banking: 'Bank accounts', more: 'Menu', profile: 'Profile', security: 'Security',
+  identity: 'Identity verification', display: 'Display & accessibility'
 };
 
 function updateNavigation() {
@@ -597,6 +682,7 @@ function updateNavigation() {
   for (const id of ['sell-nav', 'activity-nav', 'more-nav', 'settings-nav', 'notification-nav', 'logout']) {
     $(id).hidden = !authenticated;
   }
+  $('notification-nav').hidden = !authenticated || !$('notification-shortcut').checked;
   $('admin-nav').hidden = !authenticated || !admin;
   document.body.classList.toggle('signed-in', authenticated);
 }
@@ -616,7 +702,7 @@ function showScreen() {
   panels.forEach(panel => { panel.hidden = panel.dataset.panel !== route; });
   if (accountScreen) $('view-title').textContent = titles[route];
   document.body.dataset.view = route;
-  const active = !token && requested === 'wallet' ? 'wallet' : ['banking', 'settings', 'notifications', 'rewards', 'help', 'admin'].includes(route) ? 'more' : route;
+  const active = !token && requested === 'wallet' ? 'wallet' : ['banking', 'more', 'profile', 'security', 'identity', 'display', 'notifications', 'rewards', 'help', 'admin'].includes(route) ? 'settings' : route;
   navLinks.forEach(link => {
     if (link.dataset.route === active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -628,7 +714,7 @@ async function refreshScreen(route) {
   try {
     if (route === 'help') await refreshTickets();
     if (route === 'admin' && admin) await Promise.all([refreshReviews(), refreshInbox()]);
-    if (route === 'settings') {
+    if (route === 'identity') {
       const status = await api('/cards/kyc', undefined, true);
       $('identity-status').textContent = status.status === 'verified' ? 'Identity verified' : 'Identity status · ' + status.status;
     }
@@ -668,6 +754,8 @@ const iconPaths = {
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>',
   help: '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.5-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M9 11h6m-6 4h4"/>',
   shield: '<path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="m8 12 3 3 5-6"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
   logout: '<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m4-13 5 5-5 5m-6-5h11"/>',
   eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>',
   'eye-off': '<path d="m3 3 18 18M10 6a12 12 0 0 1 12 6 13 13 0 0 1-3 3m-3 2a12 12 0 0 1-14-5 13 13 0 0 1 4-4"/>',
@@ -686,18 +774,38 @@ function setIcon(element, name) {
 
 document.querySelectorAll('[data-icon]').forEach(element => setIcon(element, element.dataset.icon));
 
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  $('theme-toggle').setAttribute('aria-pressed', String(theme === 'dark'));
-  $('theme-toggle').setAttribute('aria-label', theme === 'dark' ? 'Light mode' : 'Dark mode');
-  setIcon($('theme-toggle'), theme === 'dark' ? 'sun' : 'moon');
-}
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+const appearance = $('appearance');
+appearance.value = readPreference('localStorage', 'fliqo-theme') || 'system';
 
-applyTheme(readPreference('localStorage', 'fliqo-theme') || 'light');
-$('theme-toggle').addEventListener('click', () => {
-  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+function applyTheme() {
+  const dark = appearance.value === 'dark' || (appearance.value === 'system' && systemTheme.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('theme-toggle').setAttribute('aria-pressed', String(dark));
+  $('theme-toggle').setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode');
+  setIcon($('theme-toggle'), dark ? 'sun' : 'moon');
+}
+function saveTheme(theme) {
+  appearance.value = theme;
   writePreference('localStorage', 'fliqo-theme', theme);
-  applyTheme(theme);
+  applyTheme();
+}
+applyTheme();
+systemTheme.addEventListener?.('change', applyTheme);
+appearance.addEventListener('change', () => saveTheme(appearance.value));
+$('theme-toggle').addEventListener('click', () => {
+  saveTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+$('security-logout').addEventListener('click', showGuest);
+$('request-deletion').addEventListener('click', () => {
+  navigate('help');
+  $('support-form').elements.subject.value = 'Account deletion request';
+  $('support-form').elements.message.focus();
+});
+$('notification-shortcut').checked = readPreference('localStorage', 'fliqo-notification-shortcut') !== 'off';
+$('notification-shortcut').addEventListener('change', event => {
+  writePreference('localStorage', 'fliqo-notification-shortcut', event.target.checked ? 'on' : 'off');
+  updateNavigation();
 });
 
 action($('copy-referral'), 'click', async () => {

@@ -91,3 +91,14 @@ footer { margin-top: 2.7rem; border-top: 1px solid var(--line); }
   .help { align-items: start; flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+:root {
+  color: var(--jade-ink);
+  background: var(--jade-canvas);
+  --ink: var(--jade-ink);
+  --muted: var(--jade-muted);
+  --line: var(--jade-border);
+  --green: var(--jade);
+}
+.brands li:nth-child(n) { color: var(--jade-ink); background: var(--jade-field); }
+.steps article, .help { background: var(--jade-surface); }
