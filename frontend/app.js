@@ -247,10 +247,6 @@ function updateEvidence() {
 trade.cardType.addEventListener('change', () => updateRegions());
 trade.cardRegion.addEventListener('change', updateQuote);
 trade.denomination.addEventListener('input', updateQuote);
-document.querySelectorAll('[data-amount]').forEach(button => button.addEventListener('click', () => {
-  trade.denomination.value = button.dataset.amount;
-  updateQuote();
-}));
 trade.cardSubType.addEventListener('change', () => { updateEvidence(); updateQuote(); });
 updateEvidence();
 action($('trade'), 'submit', async () => {
@@ -565,6 +561,24 @@ calculator.cardType.addEventListener('change', () => updateCalculatorRegions());
 calculator.region.addEventListener('change', updateCalculator);
 calculator.format.addEventListener('change', updateCalculator);
 calculator.amount.addEventListener('input', updateCalculator);
+
+const suggestedAmounts = [10, 25, 50, 100, 250, 500, 1000];
+const amountLabel = new Intl.NumberFormat('en-NG');
+for (const [id, field] of [
+  ['trade-amount-options', trade.denomination],
+  ['calculator-amount-options', calculator.amount]
+]) {
+  $(id).replaceChildren(...suggestedAmounts.map(amount => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = amountLabel.format(amount);
+    button.addEventListener('click', () => {
+      field.value = amount;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    return button;
+  }));
+}
 
 const panels = [...document.querySelectorAll('[data-panel]')];
 const screens = [...document.querySelectorAll('[data-screen]')];

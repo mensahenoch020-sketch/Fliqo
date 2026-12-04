@@ -607,3 +607,5 @@ body[data-view=wallet] #settings-nav, body[data-view=wallet] #theme-toggle { dis
   body[data-view=wallet] .site-header { min-height: 3.9rem; }
   .wallet-home .wallet { border-radius: 1.1rem; }
 }
+#calculator-amount-options { margin-bottom: .75rem; }
+.amount-options button { min-width: 2.65rem; min-height: 2.25rem; }

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Fliqo · Gift card trading</title>
-  <link rel="stylesheet" href="/app.css?v=wallet-2">
-  <script src="/app.js?v=wallet-2" defer></script>
+  <link rel="stylesheet" href="/app.css?v=wallet-3">
+  <script src="/app.js?v=wallet-3" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -52,6 +52,7 @@
           <label>Card format<select name="format"><option value="physical">Physical card</option><option value="ecode">E-code</option></select></label>
           <label><span id="calculator-currency">Card amount</span><input name="amount" type="number" min="0.01" step="0.01" required></label>
         </div>
+        <div class="amount-options" id="calculator-amount-options" role="group" aria-label="Suggested calculator amounts"></div>
         <output id="calculator-result" aria-live="polite">Choose a card and enter its value.</output>
       </form>
     </section>
@@ -127,12 +128,8 @@
         <label>Card<select name="cardType" required></select></label>
         <label>Region<select name="cardRegion" required></select></label>
         <label>Format<select name="cardSubType"><option value="physical">Physical card</option><option value="ecode">E-code</option></select></label>
-        <label><span id="amount-label">Card value</span><input name="denomination" type="number" min="0.01" step="0.01" list="card-amounts" required></label>
-        <datalist id="card-amounts"><option value="10"><option value="25"><option value="50"><option value="100"></datalist>
-        <div class="amount-options" aria-label="Suggested card amounts">
-          <button type="button" data-amount="10">10</button><button type="button" data-amount="25">25</button>
-          <button type="button" data-amount="50">50</button><button type="button" data-amount="100">100</button>
-        </div>
+        <label><span id="amount-label">Card value</span><input name="denomination" type="number" min="0.01" step="0.01" required></label>
+        <div class="amount-options" id="trade-amount-options" role="group" aria-label="Suggested trade amounts"></div>
         <p class="quote" id="quote" role="status">Choose a card, country and amount for an estimate.</p>
         <label id="image-field" class="upload-field">Upload card photo
           <span>JPEG, PNG or WebP · Up to 5 MB</span>
