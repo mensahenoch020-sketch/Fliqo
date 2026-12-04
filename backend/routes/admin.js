@@ -6,7 +6,13 @@ const Trade = require('../models/Trade');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 
+const { benchmarkSources } = require('../services/card-benchmarks');
+
 router.use(protect, adminOnly);
+
+router.get('/rate-benchmarks', (req, res) => {
+  res.json({ sources: benchmarkSources() });
+});
 
 // GET /api/admin/dashboard
 router.get('/dashboard', async (req, res) => {

@@ -545,6 +545,63 @@ trade.cardImage.addEventListener('change', () => {
   reader.readAsDataURL(file);
 });
 
+let ratePreviewSources = [];
+let ratePreviewRequest = 0;
+const previewDeduction = $('rate-preview-deduction');
+
+function showRatePreview() {
+  const deduction = previewDeduction.valueAsNumber;
+  const validDeduction = previewDeduction.validity.valid && Number.isFinite(deduction);
+  $('rate-preview-status').textContent = ratePreviewSources.length
+    ? ratePreviewSources.map(source => source.name + ' checked ' +
+      new Date(source.checkedAt).toLocaleTimeString()).join(' · ')
+    : 'Market rates are temporarily unavailable.';
+  const container = $('rate-preview-rows');
+  const open = new Set([...container.querySelectorAll('details[open]')].map(group => group.dataset.source));
+  container.replaceChildren(...ratePreviewSources.map(source => {
+    const group = document.createElement('details');
+    group.dataset.source = source.name;
+    group.open = open.has(source.name) || !container.children.length;
+    const title = document.createElement('summary');
+    title.textContent = source.name + ' · ' + source.tiers.length + ' pricing tiers';
+    const rows = document.createElement('ul');
+    for (const tier of source.tiers) {
+      const brand = browseCards.find(card => card.cardType === tier.cardType)?.displayName || tier.cardType;
+      const format = { physical: 'Physical card', ecode: 'E-code', any: 'Physical or e-code' }[tier.format];
+      const amounts = [...(tier.allowedAmounts || []), ...(tier.amountRanges || [])
+        .map(range => range.max == null ? range.min + '+' : range.min + '–' + range.max)].join(', ');
+      const exclusions = tier.exceptAmounts?.length ? ' except ' + tier.exceptAmounts.join(', ') : '';
+      const price = validDeduction
+        ? money.format(Math.floor(tier.rate * (100 - deduction)) / 100) + ' draft per unit'
+        : money.format(tier.rate) + ' market rate per unit';
+      const row = document.createElement('li');
+      row.textContent = [brand, countryNames[tier.region] || tier.region, format,
+        amounts + exclusions + ' ' + currencies[tier.region], price].join(' · ');
+      rows.append(row);
+    }
+    group.append(title, rows);
+    return group;
+  }));
+}
+
+async function refreshRatePreview() {
+  const request = ++ratePreviewRequest;
+  try {
+    const { sources } = await api('/admin/rate-benchmarks', undefined, true);
+    if (request !== ratePreviewRequest) return;
+    ratePreviewSources = sources;
+  } catch {
+    if (request !== ratePreviewRequest) return;
+    ratePreviewSources = [];
+  }
+  showRatePreview();
+}
+
+previewDeduction.addEventListener('input', showRatePreview);
+setInterval(() => {
+  if (admin && !document.hidden && !$('operator').hidden) void refreshRatePreview();
+}, 60000);
+
 const editor = $('rate-editor').elements;
 
 function populateRateEditor() {
@@ -782,7 +839,7 @@ function showScreen() {
 async function refreshScreen(route) {
   try {
     if (route === 'help') await refreshTickets();
-    if (route === 'admin' && admin) await Promise.all([refreshReviews(), refreshInbox()]);
+    if (route === 'admin' && admin) await Promise.all([refreshReviews(), refreshInbox(), refreshRatePreview()]);
     if (route === 'identity') {
       const status = await api('/cards/kyc', undefined, true);
       $('identity-status').textContent = status.status === 'verified' ? 'Identity verified' : 'Identity status · ' + status.status;

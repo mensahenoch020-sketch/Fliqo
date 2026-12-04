@@ -85,15 +85,23 @@ function startBenchmarks() {
   setInterval(poll, refreshInterval).unref();
 }
 
+function freshBenchmarks() {
+  return sources.filter(({ snapshot }) => snapshot && Date.now() - snapshot.checkedAt <= maxAge);
+}
+
+function benchmarkSources() {
+  return freshBenchmarks().map(({ name, snapshot }) => ({
+    name, checkedAt: new Date(snapshot.checkedAt), tiers: snapshot.quotes
+  }));
+}
+
 function currentBenchmark(cardType, region, format, amount) {
-  let available = false;
-  for (const { name, snapshot } of sources) {
-    if (!snapshot || Date.now() - snapshot.checkedAt > maxAge) continue;
-    available = true;
+  const fresh = freshBenchmarks();
+  for (const { name, snapshot } of fresh) {
     const quote = findBenchmark(snapshot.quotes, cardType, region, format, amount);
     if (quote) return { status: 'quoted', source: name, quote, checkedAt: new Date(snapshot.checkedAt) };
   }
-  return { status: available ? 'no_match' : 'unavailable' };
+  return { status: fresh.length ? 'no_match' : 'unavailable' };
 }
 
-module.exports = { startBenchmarks, currentBenchmark, parseCarderPage, findBenchmark };
+module.exports = { startBenchmarks, currentBenchmark, parseCarderPage, findBenchmark, benchmarkSources };
