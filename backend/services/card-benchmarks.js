@@ -10,6 +10,7 @@ const aliases = {
   'Razer Gold': 'RazerGold', Vanilla: 'VanillaVisa'
 };
 let snapshot;
+let failure;
 
 function parseCarderPage(page) {
   const chunks = [...page.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)];
@@ -63,12 +64,22 @@ function findBenchmark(quotes, cardType, region, format, amount) {
 
 async function refresh() {
   try {
-    const response = await fetch(source, { signal: AbortSignal.timeout(12000) });
-    if (!response.ok) throw new Error('Carder HTTP ' + response.status);
-    const quotes = parseCarderPage(await response.text());
+    failure = 'source_unreachable';
+    const response = await fetch(source, {
+      headers: { Accept: 'text/html' },
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) {
+      failure = 'source_http_' + response.status;
+      throw new Error('Carder HTTP ' + response.status);
+    }
+    const page = await response.text();
+    failure = 'source_data_unavailable';
+    const quotes = parseCarderPage(page);
     snapshot = { quotes, checkedAt: Date.now() };
+    failure = undefined;
   } catch (error) {
-    console.warn('Carder benchmark refresh failed:', error.message);
+    console.warn('Carder benchmark refresh failed:', failure, error.cause?.code || error.name);
   }
 }
 
@@ -78,7 +89,7 @@ function startBenchmarks() {
 }
 
 function currentBenchmark(cardType, region, format, amount) {
-  if (!snapshot || Date.now() - snapshot.checkedAt > maxAge) return { status: 'unavailable' };
+  if (!snapshot || Date.now() - snapshot.checkedAt > maxAge) return { status: 'unavailable', reason: failure };
   const quote = findBenchmark(snapshot.quotes, cardType, region, format, amount);
   return { status: quote ? 'quoted' : 'no_match', quote, checkedAt: new Date(snapshot.checkedAt) };
 }
