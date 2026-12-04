@@ -6,14 +6,15 @@
   <meta name="description" content="Check gift card rates, submit a card for review, and track your naira wallet on Fliqo.">
   <title>Fliqo · Sell gift cards for naira</title>
   <link rel="stylesheet" href="/palette.css">
-  <link rel="stylesheet" href="/landing.css">
-  <script src="/landing.js" defer></script>
+  <link rel="stylesheet" href="/landing.css?v=quote-1">
+  <script src="/landing.js?v=quote-1" defer></script>
 </head>
 <body>
   <header class="top">
     <a class="brand" href="/" aria-label="Fliqo home"><span>F</span> fliqo<span class="dot">.</span></a>
     <nav aria-label="Website navigation">
       <a class="section-link" href="#how">How it works</a>
+      <a class="section-link" href="#card-rates">Rates</a>
       <a class="section-link" href="#cards">Gift cards</a>
       <a href="/app">Log in</a>
       <a class="button compact" href="/app?mode=signup">Sign up</a>
@@ -26,17 +27,41 @@
         <p>Check your rate, submit your gift card for review, and track approved credits in your Fliqo wallet.</p>
         <div class="hero-actions">
           <a class="button" href="/app?mode=signup">Create an account <span aria-hidden="true">→</span></a>
-          <a class="quiet" href="/app#calculator">Check rates <span aria-hidden="true">→</span></a>
+          <a class="quiet" href="#card-rates">Check rates <span aria-hidden="true">→</span></a>
         </div>
       </div>
       <img src="/assets/wallet-jade.webp" width="1120" height="747" alt="A dark jade leather wallet with two cards">
     </section>
+    <section class="rate-section" id="card-rates" aria-labelledby="quote-title">
+      <div>
+        <h2 id="quote-title">Check your gift card rate</h2>
+        <p>See the estimated naira credit before you sign in.</p>
+      </div>
+      <form id="public-quote">
+        <div class="quote-fields">
+          <label>Gift card<select name="cardType" required disabled></select></label>
+          <label>Country<select name="region" required disabled></select></label>
+          <label>Format<select name="subType" required><option value="physical">Physical card</option><option value="ecode">E-code</option></select></label>
+          <label><span id="public-amount-label">Card amount</span><input name="denomination" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="100" required></label>
+        </div>
+        <div class="public-amount-options" role="group" aria-label="Suggested amounts">
+          <button type="button" data-amount="25">25</button><button type="button" data-amount="50">50</button>
+          <button type="button" data-amount="100">100</button><button type="button" data-amount="250">250</button>
+          <button type="button" data-amount="500">500</button><button type="button" data-amount="1000">1,000</button>
+        </div>
+        <div class="quote-actions">
+          <button class="button" id="public-quote-submit" disabled>Calculate rate</button>
+          <a id="continue-trade" class="quiet" href="/app#sell" hidden>Continue to Sell →</a>
+        </div>
+        <p id="public-quote-status" role="status">Loading gift cards…</p>
+      </form>
+    </section>
     <section id="cards" aria-labelledby="cards-title">
       <div class="section-head">
         <h2 id="cards-title">Find your gift card</h2>
-        <a class="quiet" href="/app#market">Browse all cards <span aria-hidden="true">→</span></a>
+        <a class="quiet" href="#card-rates">Check a rate <span aria-hidden="true">→</span></a>
       </div>
-      <ul class="brands">
+      <ul class="brands" id="public-brands">
         <li>Amazon</li><li>Apple</li><li>Steam</li><li>Google Play</li><li>Xbox</li><li>PlayStation</li>
       </ul>
     </section>
@@ -47,6 +72,12 @@
         <article><h3>Submit your card</h3><p>Upload a photo or enter your e-code. Follow the status of your trade in Activity.</p></article>
         <article><h3>See your wallet credit</h3><p>When your trade is approved, the naira credit appears in your Fliqo wallet.</p></article>
       </div>
+    </section>
+    <section class="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Common questions</h2>
+      <details><summary>Do I need an account to check a rate?</summary><p>You can check a published rate here. Sign in to submit a card or view your wallet.</p></details>
+      <details><summary>Why is there no rate for my card?</summary><p>Rates depend on the brand, country and format. If Fliqo hasn’t published a rate for your selection, the calculator shows it as unavailable.</p></details>
+      <details><summary>When does my wallet get credited?</summary><p>Fliqo reviews the card after you submit it. Approved trades appear in your wallet and activity history.</p></details>
     </section>
     <section class="help" aria-labelledby="help-title">
       <div><h2 id="help-title">Need help?</h2><p>Contact Fliqo support from your account.</p></div>

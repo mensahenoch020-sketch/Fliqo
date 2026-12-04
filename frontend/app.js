@@ -872,7 +872,24 @@ action($('reload-support'), 'click', refreshInbox);
 $('card-search').addEventListener('input', renderMarket);
 $('category-filter').addEventListener('change', renderMarket);
 $('region-filter').addEventListener('change', renderMarket);
-refreshMarket().catch(() => {
+refreshMarket().then(() => {
+  if (location.hash !== '#sell') return;
+  const card = browseCards.find(item => item.cardType === entry.get('cardType'));
+  const region = entry.get('region');
+  const format = entry.get('subType');
+  const amount = Number(entry.get('denomination'));
+  if (!card?.regions.includes(region) || !['physical', 'ecode'].includes(format) ||
+      !Number.isFinite(amount) || amount <= 0) return;
+
+  trade.cardType.value = card.cardType;
+  trade.cardSubType.value = format;
+  trade.denomination.value = amount;
+  updateRegions(region);
+  updateEvidence();
+  const cleanUrl = new URL(location.href);
+  for (const field of ['cardType', 'region', 'subType', 'denomination']) cleanUrl.searchParams.delete(field);
+  history.replaceState(null, '', cleanUrl);
+}).catch(() => {
   marketMessage = 'The card market is temporarily unavailable.';
   renderMarket();
 });
