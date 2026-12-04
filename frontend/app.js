@@ -1,6 +1,22 @@
 const $ = id => document.getElementById(id);
 const money = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' });
-let token = sessionStorage.getItem('fliqo-token');
+function readPreference(storageName, key) {
+  try { return window[storageName].getItem(key); } catch { return null; }
+}
+
+function writePreference(storageName, key, value) {
+  try {
+    const storage = window[storageName];
+    if (value === null) storage.removeItem(key);
+    else storage.setItem(key, value);
+  } catch {
+    // Some in-app browsers disable storage. Keep the current page usable.
+  }
+}
+
+let token = readPreference('sessionStorage', 'fliqo-token');
+let balanceText = 'Loading…';
+let balanceHidden = false;
 let userId;
 let signingUp = false;
 let selectedFormat = 'physical';
@@ -56,11 +72,10 @@ function list(id, rows, empty) {
 
 function showGuest() {
   token = null;
-  sessionStorage.removeItem('fliqo-token');
+  writePreference('sessionStorage', 'fliqo-token', null);
 
   $('logout').hidden = true;
   $('account-nav').hidden = false;
-  $('wallet-nav').hidden = true;
   $('settings-nav').hidden = true;
   $('operator').hidden = true;
   $('admin-nav').hidden = true;
@@ -77,7 +92,10 @@ function showGuest() {
   $('verify').hidden = true;
   $('trade').reset();
   clearCardPreview();
-  $('balance').textContent = 'Loading…';
+  balanceText = 'Loading…';
+  balanceHidden = false;
+  renderBalance();
+  $('wallet-recent').replaceChildren();
   $('trades').replaceChildren();
   $('transactions').replaceChildren();
   updateNavigation();
@@ -86,27 +104,56 @@ function showGuest() {
 
 async function refreshAccount() {
   const session = token;
-  const [balance, trades, activity] = await Promise.all([
+  const [balance, trades, activity] = await Promise.allSettled([
     api('/wallet/balance', undefined, true),
     api('/trades/my', undefined, true),
     api('/wallet/transactions', undefined, true)
   ]);
   if (session !== token) return;
-  $('balance').textContent = money.format(balance.wallet.walletBalance);
-  list('trades', trades.trades.map(trade =>
-    trade.tradeId + ' · ' + trade.cardType + ' · ' + money.format(trade.nairaAmount) + ' · ' + trade.status),
-  'No trades yet.');
-  list('transactions', activity.transactions.map(tx =>
+  balanceText = balance.status === 'fulfilled' ? money.format(balance.value.wallet.walletBalance) : 'Unavailable';
+  renderBalance();
+  const tradeRows = trades.status === 'fulfilled' ? trades.value.trades : [];
+  const transactions = activity.status === 'fulfilled' ? activity.value.transactions : [];
+  list('trades', tradeRows.map(item =>
+    item.tradeId + ' · ' + item.cardType + ' · ' + money.format(item.nairaAmount) + ' · ' + item.status),
+  trades.status === 'fulfilled' ? 'No trades yet.' : 'Trade history is temporarily unavailable.');
+  list('transactions', transactions.map(tx =>
     tx.description + ' · ' + money.format(tx.type === 'debit' ? -tx.amount : tx.amount)),
-  'No transactions yet.');
-
-  $('logout').hidden = false;
-  $('account-nav').hidden = true;
-  $('wallet-nav').hidden = false;
-  $('settings-nav').hidden = false;
-
+  activity.status === 'fulfilled' ? 'No transactions yet.' : 'Wallet activity is temporarily unavailable.');
+  renderRecent(transactions, activity.status === 'fulfilled');
   updateNavigation();
-  list('notifications', trades.trades.map(item => item.tradeId + ' · ' + item.cardType + ' · ' + item.status), 'No trade updates yet.');
+  list('notifications', tradeRows.map(item => item.tradeId + ' · ' + item.cardType + ' · ' + item.status), 'No trade updates yet.');
+}
+
+function renderBalance() {
+  $('balance').textContent = balanceHidden ? '••••••' : balanceText;
+  $('balance-toggle').setAttribute('aria-pressed', String(balanceHidden));
+  $('balance-toggle').setAttribute('aria-label', balanceHidden ? 'Show balance' : 'Hide balance');
+  setIcon($('balance-toggle'), balanceHidden ? 'eye-off' : 'eye');
+}
+
+function renderRecent(transactions, available) {
+  const recent = $('wallet-recent');
+  if (!transactions.length) {
+    list('wallet-recent', [], available ? 'No transactions yet. Approved trades will appear here.' : 'Recent activity is temporarily unavailable.');
+    return;
+  }
+  recent.replaceChildren(...transactions.slice(0, 3).map(transaction => {
+    const item = document.createElement('li');
+    const description = document.createElement('strong');
+    description.textContent = transaction.description || 'Wallet transaction';
+    const amount = document.createElement('span');
+    const debit = transaction.type === 'debit';
+    amount.className = debit ? 'wallet-debit' : 'wallet-credit';
+    amount.textContent = (debit ? '−' : '+') + money.format(transaction.amount);
+    item.append(description, amount);
+    if (transaction.createdAt) {
+      const date = document.createElement('small');
+      date.textContent = new Date(transaction.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' });
+      item.append(date);
+    }
+    return item;
+  }));
 }
 
 function openVerification(id) {
@@ -119,10 +166,11 @@ function openVerification(id) {
 
 async function signIn(result) {
   token = result.token;
-  sessionStorage.setItem('fliqo-token', token);
+  writePreference('sessionStorage', 'fliqo-token', token);
   $('auth').reset();
   $('verify').reset();
-  await Promise.all([refreshAccount(), refreshSettings()]);
+  navigate('wallet');
+  await Promise.allSettled([refreshAccount(), refreshSettings()]);
   if (selectedCard && token) {
     selectCard(selectedCard, selectedCountry, selectedFormat);
   } else if (token) {
@@ -524,12 +572,13 @@ const navLinks = [...document.querySelectorAll('.app-nav [data-route]')];
 const titles = {
   wallet: 'Wallet', sell: 'Sell a card', activity: 'Activity', settings: 'Settings',
   notifications: 'Notifications', rewards: 'Rewards', help: 'Support', admin: 'Admin',
-  more: 'More'
+  banking: 'Bank accounts', more: 'More'
 };
 
 function updateNavigation() {
   $('account-nav').hidden = Boolean(token);
-  for (const id of ['wallet-nav', 'sell-nav', 'activity-nav', 'more-nav', 'settings-nav', 'notification-nav', 'logout']) {
+  $('calculator-nav').hidden = Boolean(token);
+  for (const id of ['sell-nav', 'activity-nav', 'more-nav', 'settings-nav', 'notification-nav', 'logout']) {
     $(id).hidden = !token;
   }
   $('admin-nav').hidden = !admin;
@@ -539,18 +588,19 @@ function updateNavigation() {
 function showScreen() {
   const requested = location.hash.slice(1);
   const publicScreen = ['market', 'calculator', 'guest'].includes(requested);
-  let route = publicScreen || Object.hasOwn(titles, requested) ? requested : token ? 'wallet' : 'guest';
-  if (!token && Object.hasOwn(titles, route)) route = 'guest';
+  let route = publicScreen || Object.prototype.hasOwnProperty.call(titles, requested) ? requested : token ? 'wallet' : 'guest';
+  $('account-gate').hidden = Boolean(token) || !Object.prototype.hasOwnProperty.call(titles, route);
+  if (!token && Object.prototype.hasOwnProperty.call(titles, route)) route = 'guest';
   if (token && route === 'guest') route = 'wallet';
   if (route === 'admin' && !admin) route = 'more';
 
-  const accountScreen = Object.hasOwn(titles, route);
+  const accountScreen = Object.prototype.hasOwnProperty.call(titles, route);
   $('account').hidden = !accountScreen;
   screens.forEach(screen => { screen.hidden = screen.dataset.screen !== route; });
   panels.forEach(panel => { panel.hidden = panel.dataset.panel !== route; });
   if (accountScreen) $('view-title').textContent = titles[route];
   document.body.dataset.view = route;
-  const active = ['settings', 'notifications', 'rewards', 'help', 'admin'].includes(route) ? 'more' : route;
+  const active = !token && requested === 'wallet' ? 'wallet' : ['banking', 'settings', 'notifications', 'rewards', 'help', 'admin'].includes(route) ? 'more' : route;
   navLinks.forEach(link => {
     if (link.dataset.route === active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -587,7 +637,7 @@ document.querySelectorAll('[data-route]').forEach(link => link.addEventListener(
   event.preventDefault();
   navigate(link.dataset.route);
 }));
-window.addEventListener('popstate', () => refreshScreen(showScreen()));
+window.addEventListener('hashchange', () => refreshScreen(showScreen()));
 
 const iconPaths = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -603,6 +653,8 @@ const iconPaths = {
   help: '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.5-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M9 11h6m-6 4h4"/>',
   shield: '<path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="m8 12 3 3 5-6"/>',
   logout: '<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m4-13 5 5-5 5m-6-5h11"/>',
+  eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>',
+  'eye-off': '<path d="m3 3 18 18M10 6a12 12 0 0 1 12 6 13 13 0 0 1-3 3m-3 2a12 12 0 0 1-14-5 13 13 0 0 1 4-4"/>',
   moon: '<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
   bank: '<path d="m3 9 9-5 9 5H3zm2 2v7m5-7v7m4-7v7m5-7v7M3 20h18"/>',
@@ -625,10 +677,10 @@ function applyTheme(theme) {
   setIcon($('theme-toggle'), theme === 'dark' ? 'sun' : 'moon');
 }
 
-applyTheme(localStorage.getItem('fliqo-theme') || 'light');
+applyTheme(readPreference('localStorage', 'fliqo-theme') || 'light');
 $('theme-toggle').addEventListener('click', () => {
   const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('fliqo-theme', theme);
+  writePreference('localStorage', 'fliqo-theme', theme);
   applyTheme(theme);
 });
 
@@ -699,6 +751,10 @@ $('region-filter').addEventListener('change', renderMarket);
 refreshMarket().catch(() => {
   marketMessage = 'The card market is temporarily unavailable.';
   renderMarket();
+});
+$('balance-toggle').addEventListener('click', () => {
+  balanceHidden = !balanceHidden;
+  renderBalance();
 });
 updateNavigation();
 showScreen();
