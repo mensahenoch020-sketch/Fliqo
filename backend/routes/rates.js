@@ -3,6 +3,7 @@ const router = express.Router();
 const { protect, adminOnly } = require('../middleware/auth');
 const Rate = require('../models/Rate');
 const defaults = require('../services/card-catalog');
+const { currentBenchmark } = require('../services/card-benchmarks');
 const { countries, currencies, priceTrade } = require('../services/card-pricing');
 
 router.get('/catalog', (req, res) => {
@@ -17,6 +18,17 @@ router.get('/', async (req, res) => {
     const rates = await Rate.find({ isActive: true }).sort({ isFeatured: -1, sortOrder: 1 }).select('-lastUpdatedBy');
     res.json({ success: true, rates, updatedAt: new Date() });
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
+});
+
+router.get('/benchmark', (req, res) => {
+  const { cardType, region, subType, denomination } = req.query;
+  const card = defaults.find(item => item.cardType === cardType);
+  const amount = typeof denomination === 'string' ? Number(denomination) : NaN;
+  if (!card?.regions.includes(region) || !['physical', 'ecode'].includes(subType) ||
+      !Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ status: 'invalid' });
+  }
+  res.json(currentBenchmark(cardType, region, subType, amount));
 });
 
 // GET /api/rates/calculate?cardType=Amazon&denomination=100&subType=physical

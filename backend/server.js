@@ -57,6 +57,7 @@ async function start() {
     throw new Error('MONGODB_URI and JWT_SECRET are required.');
   }
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 });
+  require('./services/card-benchmarks').startBenchmarks();
   const port = process.env.PORT || 5000;
   app.listen(port, '0.0.0.0', () => console.log('Fliqo listening on port', port));
 }

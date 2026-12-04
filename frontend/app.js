@@ -641,6 +641,46 @@ action($('reload-trades'), 'click', refreshReviews);
 const cardImages = new Set(['Amazon', 'GooglePlay', 'Steam', 'Xbox', 'iTunes', 'PlayStation']);
 
 const calculator = $('calculator-form').elements;
+let benchmarkTimer;
+let benchmarkRequest;
+
+function scheduleBenchmark(delay = 0) {
+  clearTimeout(benchmarkTimer);
+  benchmarkRequest?.abort();
+  const output = $('calculator-benchmark');
+  const amount = calculator.amount.valueAsNumber;
+  if ($('calculator').hidden || document.hidden || !calculator.region.value || !(amount > 0)) {
+    output.hidden = true;
+    return;
+  }
+  const fields = new URLSearchParams({
+    cardType: calculator.cardType.value, region: calculator.region.value,
+    subType: calculator.format.value, denomination: amount
+  });
+  benchmarkTimer = setTimeout(async () => {
+    const request = new AbortController();
+    benchmarkRequest = request;
+    let label = 'Carder market estimate temporarily unavailable.';
+    try {
+      const response = await fetch('/api/rates/benchmark?' + fields, { signal: request.signal });
+      if (response.ok) {
+        const data = await response.json();
+        if (data.status === 'quoted') {
+          label = 'Carder market estimate · ' + money.format(data.quote.nairaAmount) +
+            ' · Checked ' + new Date(data.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        } else if (data.status === 'no_match') {
+          label = 'No matching Carder market estimate for this card.';
+        }
+      }
+    } catch {
+      if (request.signal.aborted) return;
+    }
+    if (request.signal.aborted || $('calculator').hidden) return;
+    if (output.textContent !== label) output.textContent = label;
+    output.hidden = false;
+  }, delay);
+}
+
 
 function updateCalculatorRegions(preferred = calculator.region.value) {
   const card = browseCards.find(item => item.cardType === calculator.cardType.value);
@@ -658,9 +698,14 @@ function updateCalculator() {
   $('calculator-currency').textContent = region ? 'Card amount in ' + currencies[region] : 'Card amount';
   $('calculator-result').textContent = !region ? 'Choose a card and country.' :
     !(price > 0) ? 'Fliqo has no published rate for this country and format.' :
-    Number.isSafeInteger(total) && total > 0 ? 'Estimated wallet credit · ' + money.format(total) :
+    Number.isSafeInteger(total) && total > 0 ? 'Estimated Fliqo wallet credit · ' + money.format(total) :
     'Enter a valid card amount to see your estimate.';
+  $('calculator-benchmark').hidden = true;
+  scheduleBenchmark(300);
 }
+
+document.addEventListener('visibilitychange', () => scheduleBenchmark());
+setInterval(() => scheduleBenchmark(), 60000);
 
 $('calculator-form').addEventListener('submit', event => event.preventDefault());
 calculator.cardType.addEventListener('change', () => updateCalculatorRegions());
@@ -726,6 +771,11 @@ function showScreen() {
     if (link.dataset.route === active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
+  if (route === 'calculator') updateCalculator();
+  else {
+    clearTimeout(benchmarkTimer);
+    benchmarkRequest?.abort();
+  }
   return route;
 }
 
