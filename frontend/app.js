@@ -2,7 +2,8 @@ const $ = id => document.getElementById(id);
 const money = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' });
 let token = sessionStorage.getItem('fliqo-token');
 let userId;
-let signingUp = true;
+let signingUp = false;
+let selectedFormat = 'physical';
 let rates = [];
 let marketMessage = 'Loading card rates…';
 let selectedCard;
@@ -123,21 +124,26 @@ async function signIn(result) {
   $('verify').reset();
   await Promise.all([refreshAccount(), refreshSettings()]);
   if (selectedCard && token) {
-    selectCard(selectedCard, selectedCountry);
+    selectCard(selectedCard, selectedCountry, selectedFormat);
   } else if (token) {
     navigate('wallet');
   }
 }
 
-$('auth-switch').addEventListener('click', () => {
-  signingUp = !signingUp;
-  $('name-field').hidden = !signingUp;
-  $('auth').elements.fullName.required = signingUp;
-  $('auth').elements.password.autocomplete = signingUp ? 'new-password' : 'current-password';
-  $('auth').elements.password.minLength = signingUp ? 8 : 1;
-  $('auth-title').textContent = $('auth-submit').textContent = signingUp ? 'Create account' : 'Log in';
-  $('auth-switch').textContent = signingUp ? 'Switch to log in' : 'Switch to create account';
-});
+function setAuthMode(signup) {
+  signingUp = signup;
+  $('name-field').hidden = !signup;
+  $('auth').elements.fullName.required = signup;
+  $('auth').elements.password.autocomplete = signup ? 'new-password' : 'current-password';
+  $('auth').elements.password.minLength = signup ? 8 : 1;
+  $('auth-title').textContent = signup ? 'Create your account' : 'Welcome back';
+  $('auth-submit').textContent = signup ? 'Create account' : 'Log in';
+  $('login-mode').setAttribute('aria-pressed', String(!signup));
+  $('signup-mode').setAttribute('aria-pressed', String(signup));
+}
+$('login-mode').addEventListener('click', () => setAuthMode(false));
+$('signup-mode').addEventListener('click', () => setAuthMode(true));
+if (new URLSearchParams(location.search).has('ref')) setAuthMode(true);
 action($('auth'), 'submit', async () => {
   const fields = Object.fromEntries(new FormData($('auth')));
   const referral = new URLSearchParams(location.search).get('ref');
@@ -209,16 +215,19 @@ action($('trade'), 'submit', async () => {
   await refreshAccount();
 });
 
-function selectCard(cardType, region = $('region-filter').value) {
+function selectCard(cardType, region, format) {
   selectedCard = cardType;
   selectedCountry = region;
+  selectedFormat = format;
   if (!token) {
     navigate('guest');
     $('guest').focus();
     return;
   }
   trade.cardType.value = cardType;
+  trade.cardSubType.value = format;
   updateRegions(region);
+  updateEvidence();
   navigate('sell');
   $('trade').focus();
 }
@@ -237,44 +246,50 @@ function renderMarket() {
   $('rates').replaceChildren(...matches.map(card => {
     const item = document.createElement('li');
     const tile = document.createElement('div');
-    tile.className = 'card-tile';
-    const artwork = document.createElement('img');
-    artwork.src = '/assets/card-' + (categoryNames[card.category] ? card.category : 'other') + '.webp';
-    artwork.alt = '';
+    tile.className = 'card-tile tactile-card';
+    tile.dataset.brand = card.cardType;
+    const name = document.createElement('strong');
+    name.textContent = card.displayName === 'Amazon US' ? 'Amazon' : card.displayName;
+    const region = country || card.regions.find(candidate =>
+      ['physical', 'ecode'].some(format => unitRate(card, candidate, format) > 0)) || card.regions[0];
+    const badge = document.createElement('small');
+    badge.textContent = currencies[region] || '';
+    tile.append(name, badge);
     if (cardImages.has(card.cardType)) {
-      tile.dataset.brand = card.cardType;
-      artwork.hidden = true;
+      const photo = document.createElement('div');
+      photo.className = 'card-photo';
+      photo.dataset.photo = card.cardType;
+      photo.setAttribute('aria-hidden', 'true');
+      tile.append(photo);
     }
-    artwork.loading = 'lazy';
-    const name = document.createElement('span');
-    name.textContent = card.displayName;
-    tile.append(artwork, name);
     const meta = document.createElement('p');
     meta.className = 'card-meta';
-    meta.textContent = [categoryNames[card.category], ...card.regions.map(region => countryNames[region])].filter(Boolean).join(' · ');
-    const rate = document.createElement('p');
-    rate.className = 'card-rate';
-    const pricedRegions = card.regions.filter(region =>
-      (!country || country === region) && ['physical', 'ecode'].some(format => unitRate(card, region, format) > 0));
-    const region = pricedRegions[0];
-    rate.textContent = region ? ['physical', 'ecode'].filter(format => unitRate(card, region, format) > 0)
-      .map(format => money.format(unitRate(card, region, format)) + ' ' + (format === 'physical' ? 'physical' : 'e-code'))
-      .join(' / ') + ' per ' + currencies[region] : 'Rate unavailable';
-    item.append(tile, meta, rate);
-    {
+    meta.textContent = [categoryNames[card.category], countryNames[region]].filter(Boolean).join(' · ');
+    const formats = document.createElement('div');
+    formats.className = 'card-formats';
+
+    for (const [format, label] of [['physical', 'Physical card'], ['ecode', 'E-code']]) {
+      const rate = unitRate(card, region, format);
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = region ? 'Sell card' : 'Check rate';
-      button.setAttribute('aria-label', (region ? 'Sell ' : 'Check rate for ') + card.displayName);
+      button.className = 'format-option';
+      const title = document.createElement('span');
+      title.textContent = label;
+      const value = document.createElement('strong');
+      value.textContent = rate > 0 ? money.format(rate) + '/' + currencies[region] : 'No rate yet';
+      button.append(title, value);
+      button.setAttribute('aria-label', name.textContent + ' ' + label + ', ' + value.textContent);
       button.addEventListener('click', () => {
-        if (region) return selectCard(card.cardType, region);
+        if (rate > 0) return selectCard(card.cardType, region, format);
         calculator.cardType.value = card.cardType;
-        updateCalculatorRegions(country);
+        calculator.format.value = format;
+        updateCalculatorRegions(region);
         navigate('calculator');
         calculator.amount.focus();
       });
-      item.append(button);
+      formats.append(button);
     }
+    item.append(tile, meta, formats);
     return item;
   }));
 }
@@ -524,7 +539,7 @@ function updateNavigation() {
 function showScreen() {
   const requested = location.hash.slice(1);
   const publicScreen = ['market', 'calculator', 'guest'].includes(requested);
-  let route = publicScreen || Object.hasOwn(titles, requested) ? requested : token ? 'wallet' : 'market';
+  let route = publicScreen || Object.hasOwn(titles, requested) ? requested : token ? 'wallet' : 'guest';
   if (!token && Object.hasOwn(titles, route)) route = 'guest';
   if (token && route === 'guest') route = 'wallet';
   if (route === 'admin' && !admin) route = 'more';

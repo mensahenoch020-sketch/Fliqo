@@ -303,3 +303,185 @@ a, button, .card-grid li { transition: background-color .18s, color .18s, box-sh
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Tactile surfaces and card materials. */
+:root {
+  --canvas: #ececf4;
+  --surface: #f7f7fc;
+  --border: #dfe0ec;
+  --field: #ececf5;
+  --soft: #e9e8f5;
+  --blue: #5546d8;
+  --accent-soft: #dedbff;
+  --shadow: 0 10px 22px #4c42631a, inset 0 1px 0 #fff;
+}
+:root[data-theme="dark"] {
+  --canvas: #141423;
+  --surface: #202034;
+  --field: #18182a;
+  --border: #34334d;
+  --soft: #292841;
+  --accent-soft: #35305b;
+  --shadow: 0 10px 22px #08081355, inset 0 1px 0 #ffffff10;
+}
+.site-header { border-bottom-color: transparent; }
+.icon-button, .avatar, .app-nav a[aria-current=page] {
+  box-shadow: inset 0 1px 0 #ffffff58, 0 4px 9px #362c631a;
+}
+#guest {
+  min-height: min(74dvh, 43rem);
+  align-items: center;
+  gap: clamp(1rem, 4vw, 3.25rem);
+}
+.account-intro {
+  position: relative;
+  isolation: isolate;
+  padding: 0;
+  overflow: hidden;
+  min-height: 25rem;
+  display: flex;
+  align-items: end;
+  color: white;
+  background: #171b36;
+  border-radius: 2rem;
+  box-shadow: 0 18px 28px #26204d35, inset 0 1px 0 #ffffff50;
+}
+.account-intro img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+  z-index: -2;
+}
+.account-intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #111326 4%, #1113268c 40%, transparent 77%);
+  z-index: -1;
+}
+.account-intro > div { padding: clamp(1.2rem, 3.5vw, 2.3rem); }
+.account-intro h1 { margin: 0 0 .35rem; font-size: clamp(2rem, 4vw, 3.7rem); line-height: .98; letter-spacing: -.06em; }
+.account-intro em { color: #d4ff7a; font-style: normal; }
+.account-intro p { max-width: 26rem; color: #f0eefc; font-size: .95rem; }
+#auth, #verify { border-radius: 1.6rem; padding: clamp(1.15rem, 3vw, 2rem); }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; padding: .25rem; margin-bottom: 1.15rem; background: var(--field); border-radius: .8rem; box-shadow: inset 0 2px 5px #342c5314; }
+.auth-tabs button { background: transparent; border: 0; }
+.auth-tabs button[aria-pressed=true] { background: var(--surface); box-shadow: var(--shadow); }
+#auth-submit { width: 100%; margin-top: .2rem; box-shadow: inset 0 1px 0 #ffffff52, 0 6px 14px #5546d83b; }
+#guest input { border-color: transparent; box-shadow: inset 0 2px 4px #362c6316; }
+.wallet {
+  position: relative;
+  display: block;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  box-shadow: none;
+}
+.wallet-stack { position: relative; height: 4.3rem; margin: 0 auto -2rem; width: 87%; }
+.wallet-stack > div {
+  position: absolute;
+  inset: .1rem 4% -1rem;
+  border-radius: 1.2rem;
+  background: linear-gradient(122deg, #d1aaff, #6856ce 76%, #b0a1ff);
+  box-shadow: 0 4px 10px #3329625e, inset 0 1px 0 #ffffff85;
+  transform: rotate(-4deg);
+}
+.wallet-stack > div + div { inset: .85rem 1% -1.3rem; transform: rotate(4deg); background: linear-gradient(122deg, #e9c4ff, #a785f1 55%, #6453bb); }
+.wallet-pocket {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  min-height: 13.2rem;
+  border: 1px solid #9280df;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border-radius: 1.6rem;
+  background: radial-gradient(ellipse at 0% 0%, #b397fa80, transparent 67%),
+    repeating-linear-gradient(130deg, #f6e4ff04 0 1px, #33226504 1px 3px),
+    linear-gradient(142deg, #6e50bf, #382775);
+  box-shadow: 0 14px 22px #3c285946, inset 0 1px 2px #f5ddff9c, inset 0 -7px 18px #24174d66;
+}
+.wallet-pocket::after { content: ""; pointer-events: none; position: absolute; inset: .4rem; border: 1px dashed #f8e5ff55; border-radius: 1.21rem; }
+.wallet-pocket h2 { font-size: 1rem; letter-spacing: 0; color: #f3eaff; }
+.wallet-pocket .cta { margin-top: .7rem; background: #fff1; border: 1px solid #ffffff58; color: #fff; box-shadow: inset 0 1px 0 #ffffff30; }
+.card-grid li { grid-template-rows: auto auto 1fr; gap: .6rem; border-radius: 1.25rem; }
+.card-grid .tactile-card {
+  --card-a: #262144;
+  --card-b: #7466cc;
+  --card-glow: #c8affe;
+  position: relative;
+  isolation: isolate;
+  min-height: 0;
+  aspect-ratio: 1.6;
+  display: block;
+  padding: .75rem;
+  overflow: hidden;
+  text-align: left;
+  border-radius: .88rem;
+  color: #fff;
+  background: radial-gradient(ellipse at 100% 115%, var(--card-glow), transparent 58%),
+    linear-gradient(132deg, var(--card-a) 0%, var(--card-b) 100%);
+  box-shadow: inset 0 1px 0 #fff8, inset 0 -3px 7px #0004, 0 6px 9px #211f494a;
+}
+.tactile-card::before, .tactile-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.tactile-card::before { width: 70%; aspect-ratio: 1; right: -14%; top: -25%; border: 1px solid #fff6; border-radius: 46%; box-shadow: 0 0 0 .45rem #fff2, 0 0 0 .9rem #fff1; transform: rotate(30deg); }
+.tactile-card::after { inset: 0; background: repeating-linear-gradient(120deg, transparent 0 2px, #fff1 3px, transparent 4px); opacity: .28; }
+.tactile-card > strong { display: block; position: relative; z-index: 1; font-size: clamp(.76rem, 1.6vw, 1.12rem); line-height: 1.15; letter-spacing: -.035em; text-shadow: 0 1px 3px #0008; }
+.tactile-card > small { position: absolute; bottom: .6rem; left: .75rem; font-size: .64rem; font-weight: 750; letter-spacing: .05em; text-shadow: 0 1px 3px #000a; }
+.card-photo { position: absolute; right: .6rem; bottom: .42rem; width: 35%; height: 53%; border-radius: .32rem; background-image: url('/assets/brands/retail-gift-cards.jpg'); background-size: 380% auto; background-repeat: no-repeat; transform: rotate(10deg); box-shadow: 0 3px 6px #0006; border: 1px solid #fff5; }
+.card-photo[data-photo=Amazon] { background-position: 20% 17%; }
+.card-photo[data-photo=GooglePlay] { background-position: 55% 29%; }
+.card-photo[data-photo=Steam] { background-position: 5% 62%; }
+.card-photo[data-photo=Xbox] { background-position: 88% 81%; }
+.card-photo[data-photo=iTunes], .card-photo[data-photo=PlayStation] { background-image: url('/assets/brands/aral-gift-cards.jpg'); background-size: 340% auto; }
+.card-photo[data-photo=iTunes] { background-position: 6% 31%; }
+.card-photo[data-photo=PlayStation] { background-position: 6% 57%; }
+.tactile-card[data-brand=Amazon] { --card-a: #201d27; --card-b: #724521; --card-glow: #ffb34a; }
+.tactile-card[data-brand=iTunes] { --card-a: #3a275f; --card-b: #8846cd; --card-glow: #ff80d4; }
+.tactile-card[data-brand=Steam] { --card-a: #121c37; --card-b: #214772; --card-glow: #51d9eb; }
+.tactile-card[data-brand=GooglePlay] { --card-a: #084340; --card-b: #167b6b; --card-glow: #8aff95; }
+.tactile-card[data-brand=Xbox] { --card-a: #0e321b; --card-b: #387746; --card-glow: #b2f23b; }
+.tactile-card[data-brand=PlayStation] { --card-a: #121f70; --card-b: #304fd2; --card-glow: #80abff; }
+.tactile-card[data-brand=Target] { --card-a: #660e38; --card-b: #b82844; --card-glow: #ff9c89; }
+.tactile-card[data-brand=Walmart] { --card-a: #15316e; --card-b: #1b78c2; --card-glow: #ffc950; }
+.tactile-card[data-brand=Sephora] { --card-a: #1d1c22; --card-b: #554754; --card-glow: #dfa2d5; }
+.tactile-card[data-brand=Nordstrom] { --card-a: #432453; --card-b: #916375; --card-glow: #efba99; }
+.tactile-card[data-brand=Nike] { --card-a: #26291b; --card-b: #606c29; --card-glow: #e9f67c; }
+.tactile-card[data-brand=Uber] { --card-a: #141b25; --card-b: #364657; --card-glow: #98a9c5; }
+.tactile-card[data-brand=RazerGold] { --card-a: #593410; --card-b: #9f5c17; --card-glow: #ffd75c; }
+.tactile-card[data-brand=eBay] { --card-a: #282d6b; --card-b: #713fa3; --card-glow: #ff9478; }
+.tactile-card[data-brand=BestBuy] { --card-a: #15224f; --card-b: #444a9b; --card-glow: #ffdb45; }
+.tactile-card[data-brand=FootLocker] { --card-a: #481d29; --card-b: #792d42; --card-glow: #fa8673; }
+.tactile-card[data-brand=Amex] { --card-a: #084057; --card-b: #11668d; --card-glow: #62e2e6; }
+.tactile-card:is([data-brand=Target],[data-brand=Steam],[data-brand=Uber],[data-brand=Amex])::before { border-radius: 50%; transform: scale(1.3); }
+.tactile-card:is([data-brand=RazerGold],[data-brand=Xbox],[data-brand=Walmart],[data-brand=BestBuy])::before { border-radius: 19%; transform: rotate(39deg); }
+.tactile-card:is([data-brand=Sephora],[data-brand=PlayStation],[data-brand=eBay],[data-brand=FootLocker])::after { background: repeating-linear-gradient(151deg, transparent 0 10px, #fff3 10px 14px, transparent 14px 25px); }
+.card-formats { display: grid; gap: .35rem; align-content: start; }
+.card-formats .format-option { padding: .36rem .5rem; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; text-align: left; justify-content: space-between; gap: .12rem .35rem; font-size: .72rem; background: var(--field); border: 1px solid var(--border); box-shadow: inset 0 1px 0 #ffffff62; }
+.card-formats .format-option strong { font-size: .68rem; color: var(--muted); }
+button:not(:disabled):active, .app-nav a:active, .cta:active { transform: translateY(1px) scale(.98); box-shadow: inset 0 2px 5px #241f4326; }
+@media (max-width: 540px) {
+  #guest { gap: .8rem; min-height: 0; }
+  .account-intro { min-height: 10.6rem; align-items: center; border-radius: 1.3rem; }
+  .account-intro > div { width: 65%; padding: 1.1rem; }
+  .account-intro img { object-position: left center; width: 74%; left: auto; }
+  .account-intro::before { background: linear-gradient(90deg, #171b36 9%, #171b36de 46%, #171b3600); }
+  .account-intro h1 { font-size: 1.95rem; }
+  .account-intro p { font-size: .78rem; }
+  #auth, #verify { padding: 1rem; }
+  .card-grid li { padding: .5rem; }
+  .card-grid .tactile-card { padding: .62rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active, .app-nav a:active, .cta:active { transform: none; }
+}
