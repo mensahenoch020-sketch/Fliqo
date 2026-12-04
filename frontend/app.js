@@ -4,6 +4,14 @@ let token = sessionStorage.getItem('fliqo-token');
 let userId;
 let signingUp = true;
 let rates = [];
+let marketMessage = 'Loading card rates…';
+let selectedCard;
+const browseCards = [
+  { cardType: 'Amazon', displayName: 'Amazon US' },
+  { cardType: 'iTunes', displayName: 'iTunes / Apple' },
+  { cardType: 'Steam', displayName: 'Steam' },
+  { cardType: 'Xbox', displayName: 'Xbox' }
+];
 
 async function api(path, body, authenticated = false) {
   const headers = {};
@@ -23,6 +31,7 @@ function action(element, event, run) {
   element.addEventListener(event, async e => {
     e.preventDefault();
     const button = e.submitter || element;
+    const wasDisabled = button.disabled;
     button.disabled = true;
     $('notice').textContent = '';
     try {
@@ -30,7 +39,7 @@ function action(element, event, run) {
     } catch (error) {
       $('notice').textContent = error.message;
     } finally {
-      button.disabled = false;
+      button.disabled = wasDisabled;
     }
   });
 }
@@ -49,6 +58,8 @@ function showGuest() {
   $('guest').hidden = false;
   $('account').hidden = true;
   $('logout').hidden = true;
+  $('account-nav').hidden = false;
+  $('wallet-nav').hidden = true;
   $('auth').hidden = false;
   $('verify').hidden = true;
   $('trade').reset();
@@ -75,6 +86,8 @@ async function refreshAccount() {
   $('guest').hidden = true;
   $('account').hidden = false;
   $('logout').hidden = false;
+  $('account-nav').hidden = true;
+  $('wallet-nav').hidden = false;
 }
 
 function openVerification(id) {
@@ -91,6 +104,11 @@ async function signIn(result) {
   $('auth').reset();
   $('verify').reset();
   await refreshAccount();
+  if (selectedCard && !$('account').hidden) {
+    selectCard(selectedCard);
+  } else if (!$('account').hidden) {
+    $('account').focus();
+  }
 }
 
 $('auth-switch').addEventListener('click', () => {
@@ -144,12 +162,57 @@ action($('trade'), 'submit', async () => {
   await refreshAccount();
 });
 
+function selectCard(cardType) {
+  selectedCard = cardType;
+  if ($('account').hidden) {
+    $('guest').focus();
+    return;
+  }
+  trade.cardType.value = cardType;
+  updateRegions();
+  $('trade').focus();
+}
+
+function renderMarket() {
+  const query = $('card-search').value.trim().toLowerCase();
+  const matches = (rates.length ? rates : browseCards).filter(card =>
+    card.displayName.toLowerCase().includes(query) || card.cardType.toLowerCase().includes(query));
+
+  $('market-status').textContent = matches.length ? marketMessage : 'No cards match your search.';
+  $('rates').replaceChildren(...matches.map(card => {
+    const item = document.createElement('li');
+    const tile = document.createElement('div');
+    tile.className = 'card-tile';
+    tile.textContent = card.displayName;
+    const rate = document.createElement('p');
+    rate.className = 'card-rate';
+    rate.textContent = card.rates
+      ? money.format(card.rates.physical) + ' physical / ' + money.format(card.rates.ecode) + ' e-code per USD'
+      : 'Rate unavailable';
+    item.append(tile, rate);
+    if (card.rates) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Sell card';
+      button.setAttribute('aria-label', 'Sell ' + card.displayName);
+      button.addEventListener('click', () => selectCard(card.cardType));
+      item.append(button);
+    }
+    return item;
+  }));
+}
+
+$('card-search').addEventListener('input', renderMarket);
+renderMarket();
 api('/rates').then(result => {
   rates = result.rates.filter(rate => rate.regions.includes('US'));
-  list('rates', rates.map(rate => rate.displayName + ' · ' +
-    money.format(rate.rates.physical) + ' physical / ' + money.format(rate.rates.ecode) + ' e-code per USD'),
-  'Rates are being set up.');
+  marketMessage = rates.length ? 'US gift cards · Rates in naira per USD' :
+    'Trading opens when rates are published. Browse cards below.';
   trade.cardType.replaceChildren(...rates.map(rate => new Option(rate.displayName, rate.cardType)));
   updateRegions();
-}).catch(() => list('rates', [], 'Rates are temporarily unavailable.'));
+  renderMarket();
+}).catch(() => {
+  marketMessage = 'Rates are temporarily unavailable.';
+  renderMarket();
+});
 if (token) refreshAccount().catch(error => { $('notice').textContent = error.message; });

@@ -8,11 +8,38 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <header><strong>Fliqo</strong><button id="logout" type="button" hidden>Log out</button></header>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Fliqo home"><span aria-hidden="true">F</span> fliqo<span class="brand-dot">.</span></a>
+    <nav aria-label="Main navigation">
+      <a href="#market">Market</a>
+      <a href="#account" id="wallet-nav" hidden>Wallet</a>
+      <a class="nav-action" href="#guest" id="account-nav">My account</a>
+      <button id="logout" type="button" hidden>Log out</button>
+    </nav>
+  </header>
   <main>
-    <h1>Trade gift cards for naira</h1>
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <h1 id="page-title">Gift cards<br>to <em>naira.</em></h1>
+        <p>Browse gift cards, check rates, and send your card for review. Approved trades are credited to your Fliqo wallet.</p>
+        <a class="cta" href="#market">Explore the market <span aria-hidden="true">↗</span></a>
+      </div>
+      <img src="/assets/gift-cards.webp" width="850" height="567" alt="">
+    </section>
     <p id="notice" role="status"></p>
-    <section id="guest" aria-label="Account">
+    <section id="market" aria-labelledby="market-title">
+      <div class="section-heading">
+        <h2 id="market-title">Gift card market</h2>
+        <label class="search-label">Search cards<input id="card-search" type="search" placeholder="Search by brand"></label>
+      </div>
+      <p id="market-status" role="status">Loading card rates…</p>
+      <ul id="rates" class="card-grid"></ul>
+    </section>
+    <section id="guest" aria-label="Account" tabindex="-1">
+      <div class="account-intro">
+        <h2>Your Fliqo wallet</h2>
+        <p>Sign in to submit cards and track your trades and wallet activity in one place.</p>
+      </div>
       <form id="auth">
         <h2 id="auth-title">Create account</h2>
         <label id="name-field">Full name<input name="fullName" autocomplete="name" required></label>
@@ -28,9 +55,9 @@
         <button id="resend" type="button">Resend code</button>
       </form>
     </section>
-    <section id="account" aria-label="Trading account" hidden>
-      <article><h2>Wallet balance</h2><p id="balance">Loading…</p><p>Bank withdrawals are currently unavailable.</p></article>
-      <form id="trade">
+    <section id="account" aria-label="Trading account" tabindex="-1" hidden>
+      <article class="wallet"><h2>Wallet balance</h2><p id="balance">Loading…</p><p>Bank withdrawals are currently unavailable.</p></article>
+      <form id="trade" tabindex="-1">
         <h2>Submit a card for review</h2>
         <label>Card<select name="cardType" required></select></label>
         <label>Region<select name="cardRegion" required></select></label>
@@ -40,10 +67,11 @@
         <label id="code-field" hidden>Card code<input name="cardCode" autocomplete="off"></label>
         <button id="trade-submit" disabled>Submit trade</button>
       </form>
-      <article><h2>Trade history</h2><ul id="trades"></ul></article>
-      <article><h2>Wallet activity</h2><ul id="transactions"></ul></article>
+      <article class="history"><h2>Trade history</h2><ul id="trades"></ul></article>
+      <article class="history"><h2>Wallet activity</h2><ul id="transactions"></ul></article>
     </section>
-    <section class="rates"><h2>Current rates</h2><ul id="rates"></ul></section>
+
   </main>
+  <footer>Fliqo · Gift card trading</footer>
 </body>
 </html>
