@@ -660,16 +660,16 @@ function scheduleBenchmark(delay = 0) {
   benchmarkTimer = setTimeout(async () => {
     const request = new AbortController();
     benchmarkRequest = request;
-    let label = 'Carder market estimate temporarily unavailable.';
+    let label = 'Market estimate temporarily unavailable.';
     try {
       const response = await fetch('/api/rates/benchmark?' + fields, { signal: request.signal });
       if (response.ok) {
         const data = await response.json();
         if (data.status === 'quoted') {
-          label = 'Carder market estimate · ' + money.format(data.quote.nairaAmount) +
+          label = data.source + ' market estimate · ' + money.format(data.quote.nairaAmount) +
             ' · Checked ' + new Date(data.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
         } else if (data.status === 'no_match') {
-          label = 'No matching Carder market estimate for this card.';
+          label = 'No matching market estimate for this card.';
         }
       }
     } catch {

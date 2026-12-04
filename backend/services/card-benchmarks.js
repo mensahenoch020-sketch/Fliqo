@@ -1,7 +1,12 @@
 const catalog = require('./card-catalog');
 const { currencies } = require('./card-pricing');
 
-const source = 'https://carder.ng/rates/gift-cards';
+const { parsePrestmitPage } = require('./prestmit-benchmarks');
+
+const sources = [
+  { name: 'Carder', url: 'https://carder.ng/rates/gift-cards', parse: parseCarderPage },
+  { name: 'Prestmit', url: 'https://prestmit.io/rates', parse: parsePrestmitPage }
+];
 const refreshInterval = 5 * 60 * 1000;
 const maxAge = 15 * 60 * 1000;
 const aliases = {
@@ -9,8 +14,7 @@ const aliases = {
   'Google Play': 'GooglePlay', 'Best Buy': 'BestBuy', 'Foot Locker': 'FootLocker',
   'Razer Gold': 'RazerGold', Vanilla: 'VanillaVisa'
 };
-let snapshot;
-let failure;
+
 
 function parseCarderPage(page) {
   const chunks = [...page.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)];
@@ -62,36 +66,34 @@ function findBenchmark(quotes, cardType, region, format, amount) {
     : null;
 }
 
-async function refresh() {
+async function refresh(source) {
   try {
-    failure = 'source_unreachable';
-    const response = await fetch(source, {
+    const response = await fetch(source.url, {
       headers: { Accept: 'text/html' },
       signal: AbortSignal.timeout(12000)
     });
-    if (!response.ok) {
-      failure = 'source_http_' + response.status;
-      throw new Error('Carder HTTP ' + response.status);
-    }
-    const page = await response.text();
-    failure = 'source_data_unavailable';
-    const quotes = parseCarderPage(page);
-    snapshot = { quotes, checkedAt: Date.now() };
-    failure = undefined;
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    source.snapshot = { quotes: source.parse(await response.text()), checkedAt: Date.now() };
   } catch (error) {
-    console.warn('Carder benchmark refresh failed:', failure, error.cause?.code || error.name);
+    console.warn(source.name + ' benchmark refresh failed:', error.message);
   }
 }
 
 function startBenchmarks() {
-  void refresh();
-  setInterval(refresh, refreshInterval).unref();
+  const poll = () => Promise.all(sources.map(refresh));
+  void poll();
+  setInterval(poll, refreshInterval).unref();
 }
 
 function currentBenchmark(cardType, region, format, amount) {
-  if (!snapshot || Date.now() - snapshot.checkedAt > maxAge) return { status: 'unavailable', reason: failure };
-  const quote = findBenchmark(snapshot.quotes, cardType, region, format, amount);
-  return { status: quote ? 'quoted' : 'no_match', quote, checkedAt: new Date(snapshot.checkedAt) };
+  let available = false;
+  for (const { name, snapshot } of sources) {
+    if (!snapshot || Date.now() - snapshot.checkedAt > maxAge) continue;
+    available = true;
+    const quote = findBenchmark(snapshot.quotes, cardType, region, format, amount);
+    if (quote) return { status: 'quoted', source: name, quote, checkedAt: new Date(snapshot.checkedAt) };
+  }
+  return { status: available ? 'no_match' : 'unavailable' };
 }
 
 module.exports = { startBenchmarks, currentBenchmark, parseCarderPage, findBenchmark };
