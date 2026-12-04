@@ -23,7 +23,11 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
 app.use('/api/', limiter);
-app.use('/api/auth/', authLimiter);
+app.use(['/api/auth/register', '/api/auth/login', '/api/auth/verify-otp', '/api/auth/resend-otp'], authLimiter);
+app.use('/api/', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
 app.use('/api/auth',      require('./routes/auth'));
 app.use('/api/trades',    require('./routes/trades'));
@@ -31,6 +35,7 @@ app.use('/api/wallet',    require('./routes/wallet'));
 app.use('/api/rates',     require('./routes/rates'));
 app.use('/api/cards',     require('./routes/cards'));
 app.use('/api/referrals', require('./routes/referrals'));
+app.use('/api/support', require('./routes/support'));
 app.use('/api/admin',     require('./routes/admin'));
 
 app.get('/health', (req, res) => {

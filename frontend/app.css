@@ -99,3 +99,56 @@ footer { padding: 2rem 0; color: var(--muted); font-size: .9rem; }
 .amount-options { display: flex; gap: .4rem; flex-wrap: wrap; }
 .amount-options button { padding: .25rem .7rem; }
 #operator { scroll-margin-top: 1rem; }
+:root { --surface: #fff; --field: #f7f8fd; --soft: #eff2ff; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #edf1ff;
+  background: #101426;
+  --ink: #edf1ff;
+  --muted: #acb6cf;
+  --surface: #1b233a;
+  --field: #131b30;
+  --soft: #202a49;
+  --border: #36415f;
+  --blue: #4a60f6;
+}
+.site-header { flex-wrap: wrap; padding-block: .6rem; }
+.site-header nav { flex-wrap: wrap; }
+article, form, .card-grid li, .nav-action, #logout { background: var(--surface); }
+input, select, textarea { background: var(--field); color: var(--ink); }
+textarea { width: 100%; font: inherit; padding: .6rem; border: 1px solid var(--border); border-radius: .6rem; resize: vertical; }
+button[type="button"], .account-intro, .quote, .upload-field { background: var(--soft); color: var(--ink); }
+.cta { color: #151933; }
+.wallet { background: var(--blue); }
+.card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+.card-grid li { grid-template-rows: 8.5rem minmax(2.7em, auto) 1fr auto; }
+.card-tile img { object-fit: contain; }
+.card-tile span { align-self: end; font-size: .85rem; }
+#calculator { margin-top: 2rem; scroll-margin-top: 1rem; }
+.calculator-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+#calculator-result { display: block; padding: .65rem .8rem; background: var(--soft); border-radius: .6rem; }
+.account-nav { grid-column: 1 / -1; flex-wrap: wrap; justify-content: start; gap: .5rem; }
+.account-nav button[aria-pressed=true] { background: var(--blue); color: #fff; }
+.activity-list { padding-left: 1.2rem; }
+footer a { color: inherit; margin-left: 1rem; }
+@media (max-width: 540px) {
+  .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-grid li { padding: .65rem; grid-template-rows: 6rem minmax(2.7em, auto) 1fr auto; }
+  .card-tile { min-height: 0; }
+}
+.card-tile[data-brand] {
+  background-image: url('/assets/brands/retail-gift-cards.jpg');
+  background-repeat: no-repeat;
+  background-size: 450% auto;
+}
+.card-tile[data-brand=Amazon] { background-position: 19% 16%; }
+.card-tile[data-brand=GooglePlay] { background-position: 54% 31%; }
+.card-tile[data-brand=Steam] { background-position: 3% 62%; }
+.card-tile[data-brand=Xbox] { background-position: 88% 82%; }
+.signed-in .hero { display: none; }
+.card-tile[data-brand=iTunes], .card-tile[data-brand=PlayStation] {
+  background-image: url('/assets/brands/aral-gift-cards.jpg');
+  background-size: 350% auto;
+}
+.card-tile[data-brand=iTunes] { background-position: 6% 32%; }
+.card-tile[data-brand=PlayStation] { background-position: 7% 58%; }

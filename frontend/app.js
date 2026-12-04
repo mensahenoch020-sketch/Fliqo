@@ -6,6 +6,8 @@ let signingUp = true;
 let rates = [];
 let marketMessage = 'Loading card rates…';
 let selectedCard;
+let selectedCountry;
+let admin = false;
 let browseCards = [];
 let currencies = {};
 const countryNames = { US: 'United States', UK: 'United Kingdom', CA: 'Canada' };
@@ -62,6 +64,11 @@ function showGuest() {
   $('settings-nav').hidden = true;
   $('operator').hidden = true;
   $('admin-nav').hidden = true;
+  admin = false;
+  $('contact-link').href = '#guest';
+  $('support-tickets').replaceChildren();
+  $('support-inbox').replaceChildren();
+  document.body.classList.remove('signed-in');
   $('review-queue').replaceChildren();
   $('profile-form').reset();
   $('bank-form').reset();
@@ -96,6 +103,9 @@ async function refreshAccount() {
   $('account-nav').hidden = true;
   $('wallet-nav').hidden = false;
   $('settings-nav').hidden = false;
+  $('contact-link').href = '#support';
+  document.body.classList.add('signed-in');
+  list('notifications', trades.trades.map(item => item.tradeId + ' · ' + item.cardType + ' · ' + item.status), 'No trade updates yet.');
 }
 
 function openVerification(id) {
@@ -113,8 +123,9 @@ async function signIn(result) {
   $('verify').reset();
   await Promise.all([refreshAccount(), refreshSettings()]);
   if (selectedCard && !$('account').hidden) {
-    selectCard(selectedCard);
+    selectCard(selectedCard, selectedCountry);
   } else if (!$('account').hidden) {
+    showPane('wallet');
     $('account').focus();
   }
 }
@@ -130,6 +141,8 @@ $('auth-switch').addEventListener('click', () => {
 });
 action($('auth'), 'submit', async () => {
   const fields = Object.fromEntries(new FormData($('auth')));
+  const referral = new URLSearchParams(location.search).get('ref');
+  if (signingUp && referral && /^[a-z0-9]{1,24}$/i.test(referral)) fields.referralCode = referral;
   const result = await api(signingUp ? '/auth/register' : '/auth/login', fields);
   if (result.token) return signIn(result);
   openVerification(result.userId);
@@ -157,16 +170,16 @@ function updateQuote() {
   const quote = Math.round(amount * price);
   $('amount-label').textContent = region ? 'Card value in ' + currencies[region] : 'Card value';
   $('trade-submit').disabled = !(price > 0 && Number.isSafeInteger(quote) && quote > 0);
-  $('quote').textContent = price > 0 && Number.isSafeInteger(quote) && quote > 0
-    ? 'Estimated wallet credit · ' + money.format(quote)
-    : 'Choose a priced card, country and format, then enter an amount.';
+  $('quote').textContent = !region ? 'Choose a card and country.' :
+    !(price > 0) ? 'No published rate for this country and card format.' :
+    Number.isSafeInteger(quote) && quote > 0 ? 'Estimated wallet credit · ' + money.format(quote) :
+    'Enter a valid card amount to see your estimate.';
 }
 
 function updateRegions(preferred = trade.cardRegion.value) {
-  const selected = rates.find(rate => rate.cardType === trade.cardType.value);
-  trade.cardRegion.replaceChildren(...(selected?.regions || []).filter(region =>
-    currencies[region] && ['physical', 'ecode'].some(format => unitRate(selected, region, format) > 0)
-  ).map(region => new Option(countryNames[region], region)));
+  const selected = browseCards.find(card => card.cardType === trade.cardType.value) || rates.find(card => card.cardType === trade.cardType.value);
+  trade.cardRegion.replaceChildren(...(selected?.regions || []).filter(region => currencies[region])
+    .map(region => new Option(countryNames[region], region)));
   if ([...trade.cardRegion.options].some(option => option.value === preferred)) trade.cardRegion.value = preferred;
   updateQuote();
 }
@@ -197,14 +210,16 @@ action($('trade'), 'submit', async () => {
   await refreshAccount();
 });
 
-function selectCard(cardType) {
+function selectCard(cardType, region = $('region-filter').value) {
   selectedCard = cardType;
+  selectedCountry = region;
   if ($('account').hidden) {
     $('guest').focus();
     return;
   }
   trade.cardType.value = cardType;
-  updateRegions($('region-filter').value);
+  updateRegions(region);
+  showPane('sell');
   $('trade').focus();
 }
 
@@ -226,6 +241,10 @@ function renderMarket() {
     const artwork = document.createElement('img');
     artwork.src = '/assets/card-' + (categoryNames[card.category] ? card.category : 'other') + '.webp';
     artwork.alt = '';
+    if (cardImages.has(card.cardType)) {
+      tile.dataset.brand = card.cardType;
+      artwork.hidden = true;
+    }
     artwork.loading = 'lazy';
     const name = document.createElement('span');
     name.textContent = card.displayName;
@@ -242,12 +261,17 @@ function renderMarket() {
       .map(format => money.format(unitRate(card, region, format)) + ' ' + (format === 'physical' ? 'physical' : 'e-code'))
       .join(' / ') + ' per ' + currencies[region] : 'Rate unavailable';
     item.append(tile, meta, rate);
-    if (region) {
+    {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = 'Sell card';
-      button.setAttribute('aria-label', 'Sell ' + card.displayName);
-      button.addEventListener('click', () => selectCard(card.cardType));
+      button.textContent = region ? 'Sell card' : 'Check rate';
+      button.setAttribute('aria-label', (region ? 'Sell ' : 'Check rate for ') + card.displayName);
+      button.addEventListener('click', () => {
+        if (region) return selectCard(card.cardType, region);
+        calculator.cardType.value = card.cardType;
+        updateCalculatorRegions(country);
+        calculator.amount.focus();
+      });
       item.append(button);
     }
     return item;
@@ -264,13 +288,17 @@ async function refreshMarket() {
     ? 'Choose a country to see its published rates.'
     : 'Trading opens when rates are published.';
   const currentCard = trade.cardType.value;
-  trade.cardType.replaceChildren(...rates.filter(card => card.regions.some(region =>
-    ['physical', 'ecode'].some(format => unitRate(card, region, format) > 0)
-  )).map(card => new Option(card.displayName, card.cardType)));
+  const tradableCatalog = new Map(browseCards.map(card => [card.cardType, card]));
+  rates.forEach(card => tradableCatalog.set(card.cardType, card));
+  trade.cardType.replaceChildren(...[...tradableCatalog.values()].map(card => new Option(card.displayName, card.cardType)));
   if ([...trade.cardType.options].some(option => option.value === currentCard)) trade.cardType.value = currentCard;
   updateRegions();
   renderMarket();
   populateRateEditor();
+  const previous = calculator.cardType.value;
+  calculator.cardType.replaceChildren(...browseCards.map(card => new Option(card.displayName, card.cardType)));
+  if (browseCards.some(card => card.cardType === previous)) calculator.cardType.value = previous;
+  updateCalculatorRegions();
 }
 
 async function refreshSettings() {
@@ -285,8 +313,9 @@ async function refreshSettings() {
   fields.fullName.value = profile.user.fullName || '';
   fields.email.value = profile.user.email || '';
   fields.phone.value = profile.user.phone || '';
-  $('operator').hidden = $('admin-nav').hidden = profile.user.role !== 'admin';
-  if (!$('operator').hidden) await refreshReviews();
+  admin = profile.user.role === 'admin';
+  $('admin-nav').hidden = !admin;
+  if (admin) await refreshReviews();
   $('bank-form').elements.bankCode.replaceChildren(...banks.banks.map(bank => new Option(bank.name, bank.code)));
   renderBanks(saved.bankAccounts);
 }
@@ -442,6 +471,149 @@ async function refreshReviews() {
 }
 
 action($('reload-trades'), 'click', refreshReviews);
+
+const cardImages = new Set(['Amazon', 'GooglePlay', 'Steam', 'Xbox', 'iTunes', 'PlayStation']);
+
+const calculator = $('calculator-form').elements;
+
+function updateCalculatorRegions(preferred = calculator.region.value) {
+  const card = browseCards.find(item => item.cardType === calculator.cardType.value);
+  calculator.region.replaceChildren(...(card?.regions || []).map(region => new Option(countryNames[region], region)));
+  if ([...calculator.region.options].some(option => option.value === preferred)) calculator.region.value = preferred;
+  updateCalculator();
+}
+
+function updateCalculator() {
+  const region = calculator.region.value;
+  const card = rates.find(item => item.cardType === calculator.cardType.value);
+  const price = unitRate(card, region, calculator.format.value);
+  const amount = calculator.amount.valueAsNumber;
+  const total = Math.round(amount * price);
+  $('calculator-currency').textContent = region ? 'Card amount in ' + currencies[region] : 'Card amount';
+  $('calculator-result').textContent = !region ? 'Choose a card and country.' :
+    !(price > 0) ? 'Fliqo has no published rate for this country and format.' :
+    Number.isSafeInteger(total) && total > 0 ? 'Estimated wallet credit · ' + money.format(total) :
+    'Enter a valid card amount to see your estimate.';
+}
+
+$('calculator-form').addEventListener('submit', event => event.preventDefault());
+calculator.cardType.addEventListener('change', () => updateCalculatorRegions());
+calculator.region.addEventListener('change', updateCalculator);
+calculator.format.addEventListener('change', updateCalculator);
+calculator.amount.addEventListener('input', updateCalculator);
+
+const tabs = [...document.querySelectorAll('[data-pane]')];
+const panels = [...document.querySelectorAll('[data-panel]')];
+
+function showPane(pane) {
+  if (pane === 'admin' && !admin) return;
+  panels.forEach(panel => { panel.hidden = panel.dataset.panel !== pane; });
+  tabs.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.pane === pane)));
+}
+
+async function openPane(pane) {
+  showPane(pane);
+  try {
+    if (pane === 'help') await refreshTickets();
+    if (pane === 'admin' && admin) await Promise.all([refreshReviews(), refreshInbox()]);
+    if (pane === 'settings') {
+      const status = await api('/cards/kyc', undefined, true);
+      $('identity-status').textContent = status.status === 'verified' ? 'Identity verified' : 'Identity status · ' + status.status;
+    }
+    if (pane === 'rewards') {
+      const rewards = await api('/referrals/my', undefined, true);
+      $('reward-total').textContent = money.format(rewards.earnings) + ' earned · ' + rewards.count + ' verified referrals';
+      $('referral-link').value = new URL(rewards.referralPath, location.origin).href;
+    }
+  } catch (error) {
+    $('notice').textContent = error.message;
+  }
+}
+
+tabs.forEach(button => button.addEventListener('click', () => openPane(button.dataset.pane)));
+[
+  ['wallet-nav', 'wallet'], ['settings-nav', 'settings'], ['admin-nav', 'admin']
+].forEach(([id, pane]) => $(id).addEventListener('click', () => openPane(pane)));
+$('contact-link').addEventListener('click', event => {
+  if ($('account').hidden) return;
+  event.preventDefault();
+  openPane('help');
+  $('support-form').elements.subject.focus();
+});
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $('theme-toggle').setAttribute('aria-pressed', String(theme === 'dark'));
+  $('theme-toggle').textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+}
+
+applyTheme(localStorage.getItem('fliqo-theme') || 'light');
+$('theme-toggle').addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('fliqo-theme', theme);
+  applyTheme(theme);
+});
+
+action($('copy-referral'), 'click', async () => {
+  await navigator.clipboard.writeText($('referral-link').value);
+  $('notice').textContent = 'Referral link copied.';
+});
+
+function ticketRow(ticket) {
+  const row = document.createElement('section');
+  row.className = 'review-item';
+  const subject = document.createElement('strong');
+  subject.textContent = ticket.subject;
+  const message = document.createElement('p');
+  message.textContent = ticket.message;
+  const status = document.createElement('p');
+  status.textContent = ticket.reply || 'Awaiting a reply.';
+  row.append(subject, message, status);
+  return row;
+}
+
+async function refreshTickets() {
+  const session = token;
+  const result = await api('/support', undefined, true);
+  if (session !== token) return;
+  $('support-tickets').replaceChildren(...result.tickets.map(ticketRow));
+  if (!result.tickets.length) $('support-tickets').textContent = 'No support messages yet.';
+}
+
+action($('support-form'), 'submit', async () => {
+  await api('/support', Object.fromEntries(new FormData($('support-form'))), true);
+  $('support-form').reset();
+  await refreshTickets();
+  $('notice').textContent = 'Message sent to Fliqo support.';
+});
+
+async function refreshInbox() {
+  const session = token;
+  const result = await api('/support/inbox', undefined, true);
+  if (session !== token) return;
+  $('support-inbox').replaceChildren(...result.tickets.map(ticket => {
+    const row = ticketRow(ticket);
+    const form = document.createElement('form');
+    form.className = 'inline-form';
+    const reply = document.createElement('textarea');
+    reply.required = true;
+    reply.maxLength = 2000;
+    reply.setAttribute('aria-label', 'Reply to ' + ticket.subject);
+    const button = document.createElement('button');
+    button.textContent = 'Send reply';
+    form.append(reply, button);
+    action(form, 'submit', async () => {
+      await api('/support/inbox/' + encodeURIComponent(ticket._id), { reply: reply.value }, true, 'PUT');
+      await refreshInbox();
+      $('notice').textContent = 'Reply sent.';
+    });
+    row.append(form);
+    return row;
+  }));
+  if (!result.tickets.length) $('support-inbox').textContent = 'No open support messages.';
+}
+
+action($('reload-support'), 'click', refreshInbox);
 
 $('card-search').addEventListener('input', renderMarket);
 $('category-filter').addEventListener('change', renderMarket);

@@ -42,3 +42,12 @@ Customers can browse the catalog and filter by country or category before rates 
 ## Launch status
 
 Bank withdrawals are disabled. Live payouts still need Flutterwave transfer reconciliation, authenticated callback handling, and end-to-end testing against the provider's test environment. Customers can save Nigerian bank accounts in their wallet. Bank details are entered by the customer and have yet to be verified with a payout provider.
+
+## Customer services
+
+Support requests and replies stay in the app. Operators see unanswered requests in the Admin console. The account workspace also shows trade updates, referral rewards, and identity status. Fliqo does not collect new NIN, BVN or ID evidence until a verification provider is configured. Saved bank accounts are withdrawal destinations. Incoming transfer account numbers require a virtual account provider.
+
+The public calculator uses only rates published by Fliqo operators. Cardtonic offers a public comparison calculator and lists a merchant API waitlist. Its consumer quotes are not imported into Fliqo.
+
+The Amazon, Google Play, Steam and Xbox tiles use product photography from [EDEKA Dittrich's gift card display](https://edeka-dittrich.de/fileadmin/bilder/guthabenkarten-2021.jpg). Other cards use category artwork.
+The Apple and PlayStation tiles use product photography from [Aral’s gift card display](https://www.aral.de/content/dam/aral/business-sites/de/global/retail/images/Geschenkkarten/160804_01_Geschenkkarten_Gaming_Internet_Bezahlen.jpg).
