@@ -1,6 +1,6 @@
 # Fliqo
 
-Fliqo is a Nigerian gift-card trading app. Customers verify their phone, submit US gift cards for review, and see approved credits in their Fliqo wallet.
+Fliqo is a Nigerian gift-card trading app. Customers verify their phone, submit supported gift cards for review, and see approved credits in their Fliqo wallet.
 
 ## Local setup
 
@@ -34,9 +34,11 @@ If you use a separate frontend origin, set `FRONTEND_URL` to that origin. The bu
 ## Manage rates and trades
 
 1. Create and verify your operator account. Set that verified user's `role` to `admin` in MongoDB, then sign in.
-2. Use the admin bearer token to call `POST /api/rates/seed`. This inserts missing default rates and preserves existing rows. Review the defaults before accepting cards.
-3. Review evidence using `GET /api/admin/trades?status=pending`. Approve with `PUT /api/admin/trades/:id/approve`, or reject with `PUT /api/admin/trades/:id/reject` and a JSON body containing `reason`. Use the MongoDB `_id` for these admin calls. Approval records a wallet credit in the same transaction as the status update.
+2. Sign out and back in to see **Admin console** below the wallet and profile. Publish prices per card, country, and format. Rates are expressed in naira per unit of the card currency. Zero disables that format. Existing base rates are used for US cards only.
+3. Review submissions in **Pending trades**. Approval creates a wallet credit and status update in the same transaction. Rejection requires an explanation. The equivalent API endpoints remain available for operators.
+
+Customers can browse the catalog and filter by country or category before rates go live. A supported region is available for selling when an operator publishes a positive rate.
 
 ## Launch status
 
-Bank withdrawals are disabled. Live payouts still need Flutterwave transfer reconciliation, authenticated callback handling, and end-to-end testing against the provider's test environment. Trade review is manual through the admin API.
+Bank withdrawals are disabled. Live payouts still need Flutterwave transfer reconciliation, authenticated callback handling, and end-to-end testing against the provider's test environment. Customers can save Nigerian bank accounts in their wallet. Bank details are entered by the customer and have yet to be verified with a payout provider.

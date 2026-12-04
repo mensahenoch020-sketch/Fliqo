@@ -4,6 +4,7 @@ const router = express.Router();
 const multer = require('multer');
 const { protect } = require('../middleware/auth');
 const Trade = require('../models/Trade');
+const { priceTrade } = require('../services/card-pricing');
 const Rate = require('../models/Rate');
 
 const upload = multer({
@@ -32,13 +33,10 @@ router.post('/submit', protect, upload.single('cardImage'), async (req, res) => 
     if (cardSubType === 'physical' ? !req.file : typeof cardCode !== 'string' || !cardCode.trim())
       return res.status(400).json({ success: false, message: 'Provide a card image or e-code for the selected format.' });
 
-    const ratePerDollar = cardSubType === 'ecode' ? rateDoc.rates.ecode : rateDoc.rates.physical;
-    if (!ratePerDollar)
-      return res.status(400).json({ success: false, message: 'Rate not available.' });
-
-    const nairaAmount = Math.round(denomination * ratePerDollar);
-    if (!Number.isSafeInteger(nairaAmount) || nairaAmount <= 0)
-      return res.status(400).json({ success: false, message: 'Card amount is outside the supported range.' });
+    const quote = priceTrade(rateDoc, cardRegion, cardSubType, denomination);
+    if (!quote)
+      return res.status(400).json({ success: false, message: 'No quote is available for that region, format or amount.' });
+    const { nairaAmount, ratePerUnit: ratePerDollar } = quote;
 
     let cardImageUrl = null;
     if (req.file) {

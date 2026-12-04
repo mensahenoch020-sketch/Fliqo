@@ -6,21 +6,19 @@ let signingUp = true;
 let rates = [];
 let marketMessage = 'Loading card rates…';
 let selectedCard;
-const browseCards = [
-  { cardType: 'Amazon', displayName: 'Amazon US' },
-  { cardType: 'iTunes', displayName: 'iTunes / Apple' },
-  { cardType: 'Steam', displayName: 'Steam' },
-  { cardType: 'Xbox', displayName: 'Xbox' }
-];
+let browseCards = [];
+let currencies = {};
+const countryNames = { US: 'United States', UK: 'United Kingdom', CA: 'Canada' };
+const categoryNames = { gaming: 'Gaming', shopping: 'Shopping', music: 'Music', other: 'Other' };
 
-async function api(path, body, authenticated = false) {
+async function api(path, body, authenticated = false, method = body ? 'POST' : 'GET') {
   const headers = {};
   if (authenticated) headers.Authorization = 'Bearer ' + token;
   if (body && !(body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(body);
   }
-  const response = await fetch('/api' + path, { method: body ? 'POST' : 'GET', headers, body });
+  const response = await fetch('/api' + path, { method, headers, body });
   if (response.status === 401 && authenticated) showGuest();
   const result = await response.json();
   if (!response.ok) throw new Error(result.message || 'Request failed.');
@@ -40,6 +38,7 @@ function action(element, event, run) {
       $('notice').textContent = error.message;
     } finally {
       button.disabled = wasDisabled;
+      if (element === $('trade')) updateQuote();
     }
   });
 }
@@ -60,9 +59,17 @@ function showGuest() {
   $('logout').hidden = true;
   $('account-nav').hidden = false;
   $('wallet-nav').hidden = true;
+  $('settings-nav').hidden = true;
+  $('operator').hidden = true;
+  $('admin-nav').hidden = true;
+  $('review-queue').replaceChildren();
+  $('profile-form').reset();
+  $('bank-form').reset();
+  $('bank-accounts').replaceChildren();
   $('auth').hidden = false;
   $('verify').hidden = true;
   $('trade').reset();
+  clearCardPreview();
   $('balance').textContent = 'Loading…';
   $('trades').replaceChildren();
   $('transactions').replaceChildren();
@@ -88,6 +95,7 @@ async function refreshAccount() {
   $('logout').hidden = false;
   $('account-nav').hidden = true;
   $('wallet-nav').hidden = false;
+  $('settings-nav').hidden = false;
 }
 
 function openVerification(id) {
@@ -103,7 +111,7 @@ async function signIn(result) {
   sessionStorage.setItem('fliqo-token', token);
   $('auth').reset();
   $('verify').reset();
-  await refreshAccount();
+  await Promise.all([refreshAccount(), refreshSettings()]);
   if (selectedCard && !$('account').hidden) {
     selectCard(selectedCard);
   } else if (!$('account').hidden) {
@@ -137,12 +145,32 @@ action($('resend'), 'click', async () => {
 $('logout').addEventListener('click', showGuest);
 
 const trade = $('trade').elements;
-function updateRegions() {
-  const selected = rates.find(rate => rate.cardType === trade.cardType.value);
-  trade.cardRegion.replaceChildren(...(selected?.regions || []).filter(region => region === 'US')
-    .map(region => new Option(region, region)));
-  $('trade-submit').disabled = !trade.cardRegion.options.length;
+function unitRate(card, region, format) {
+  return card?.regionalRates?.[region]?.[format] ?? (region === 'US' ? card?.rates?.[format] : 0);
 }
+
+function updateQuote() {
+  const card = rates.find(rate => rate.cardType === trade.cardType.value);
+  const region = trade.cardRegion.value;
+  const amount = trade.denomination.valueAsNumber;
+  const price = unitRate(card, region, trade.cardSubType.value);
+  const quote = Math.round(amount * price);
+  $('amount-label').textContent = region ? 'Card value in ' + currencies[region] : 'Card value';
+  $('trade-submit').disabled = !(price > 0 && Number.isSafeInteger(quote) && quote > 0);
+  $('quote').textContent = price > 0 && Number.isSafeInteger(quote) && quote > 0
+    ? 'Estimated wallet credit · ' + money.format(quote)
+    : 'Choose a priced card, country and format, then enter an amount.';
+}
+
+function updateRegions(preferred = trade.cardRegion.value) {
+  const selected = rates.find(rate => rate.cardType === trade.cardType.value);
+  trade.cardRegion.replaceChildren(...(selected?.regions || []).filter(region =>
+    currencies[region] && ['physical', 'ecode'].some(format => unitRate(selected, region, format) > 0)
+  ).map(region => new Option(countryNames[region], region)));
+  if ([...trade.cardRegion.options].some(option => option.value === preferred)) trade.cardRegion.value = preferred;
+  updateQuote();
+}
+
 function updateEvidence() {
   const physical = trade.cardSubType.value === 'physical';
   $('image-field').hidden = trade.cardImage.disabled = !physical;
@@ -150,12 +178,19 @@ function updateEvidence() {
   $('code-field').hidden = trade.cardCode.disabled = physical;
   trade.cardCode.required = !physical;
 }
-trade.cardType.addEventListener('change', updateRegions);
-trade.cardSubType.addEventListener('change', updateEvidence);
+trade.cardType.addEventListener('change', () => updateRegions());
+trade.cardRegion.addEventListener('change', updateQuote);
+trade.denomination.addEventListener('input', updateQuote);
+document.querySelectorAll('[data-amount]').forEach(button => button.addEventListener('click', () => {
+  trade.denomination.value = button.dataset.amount;
+  updateQuote();
+}));
+trade.cardSubType.addEventListener('change', () => { updateEvidence(); updateQuote(); });
 updateEvidence();
 action($('trade'), 'submit', async () => {
   const result = await api('/trades/submit', new FormData($('trade')), true);
   $('trade').reset();
+  clearCardPreview();
   updateRegions();
   updateEvidence();
   $('notice').textContent = 'Submitted for review. Reference ' + result.trade.tradeId;
@@ -169,28 +204,45 @@ function selectCard(cardType) {
     return;
   }
   trade.cardType.value = cardType;
-  updateRegions();
+  updateRegions($('region-filter').value);
   $('trade').focus();
 }
 
 function renderMarket() {
   const query = $('card-search').value.trim().toLowerCase();
-  const matches = (rates.length ? rates : browseCards).filter(card =>
-    card.displayName.toLowerCase().includes(query) || card.cardType.toLowerCase().includes(query));
+  const country = $('region-filter').value;
+  const category = $('category-filter').value;
+  const catalog = new Map(browseCards.map(card => [card.cardType, card]));
+  rates.forEach(card => catalog.set(card.cardType, card));
+  const matches = [...catalog.values()].filter(card =>
+    (!country || card.regions.includes(country)) && (!category || card.category === category) &&
+    (card.displayName.toLowerCase().includes(query) || card.cardType.toLowerCase().includes(query)));
 
-  $('market-status').textContent = matches.length ? marketMessage : 'No cards match your search.';
+  $('market-status').textContent = matches.length || !catalog.size ? marketMessage : 'No cards match your filters.';
   $('rates').replaceChildren(...matches.map(card => {
     const item = document.createElement('li');
     const tile = document.createElement('div');
     tile.className = 'card-tile';
-    tile.textContent = card.displayName;
+    const artwork = document.createElement('img');
+    artwork.src = '/assets/card-' + (categoryNames[card.category] ? card.category : 'other') + '.webp';
+    artwork.alt = '';
+    artwork.loading = 'lazy';
+    const name = document.createElement('span');
+    name.textContent = card.displayName;
+    tile.append(artwork, name);
+    const meta = document.createElement('p');
+    meta.className = 'card-meta';
+    meta.textContent = [categoryNames[card.category], ...card.regions.map(region => countryNames[region])].filter(Boolean).join(' · ');
     const rate = document.createElement('p');
     rate.className = 'card-rate';
-    rate.textContent = card.rates
-      ? money.format(card.rates.physical) + ' physical / ' + money.format(card.rates.ecode) + ' e-code per USD'
-      : 'Rate unavailable';
-    item.append(tile, rate);
-    if (card.rates) {
+    const pricedRegions = card.regions.filter(region =>
+      (!country || country === region) && ['physical', 'ecode'].some(format => unitRate(card, region, format) > 0));
+    const region = pricedRegions[0];
+    rate.textContent = region ? ['physical', 'ecode'].filter(format => unitRate(card, region, format) > 0)
+      .map(format => money.format(unitRate(card, region, format)) + ' ' + (format === 'physical' ? 'physical' : 'e-code'))
+      .join(' / ') + ' per ' + currencies[region] : 'Rate unavailable';
+    item.append(tile, meta, rate);
+    if (region) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = 'Sell card';
@@ -202,17 +254,202 @@ function renderMarket() {
   }));
 }
 
-$('card-search').addEventListener('input', renderMarket);
-renderMarket();
-api('/rates').then(result => {
-  rates = result.rates.filter(rate => rate.regions.includes('US'));
-  marketMessage = rates.length ? 'US gift cards · Rates in naira per USD' :
-    'Trading opens when rates are published. Browse cards below.';
-  trade.cardType.replaceChildren(...rates.map(rate => new Option(rate.displayName, rate.cardType)));
+async function refreshMarket() {
+  const [catalog, pricing] = await Promise.all([api('/rates/catalog'), api('/rates')]);
+  browseCards = catalog.cards;
+  currencies = catalog.currencies;
+  rates = pricing.rates;
+  marketMessage = rates.some(card => card.regions.some(region =>
+    ['physical', 'ecode'].some(format => unitRate(card, region, format) > 0)))
+    ? 'Choose a country to see its published rates.'
+    : 'Trading opens when rates are published.';
+  const currentCard = trade.cardType.value;
+  trade.cardType.replaceChildren(...rates.filter(card => card.regions.some(region =>
+    ['physical', 'ecode'].some(format => unitRate(card, region, format) > 0)
+  )).map(card => new Option(card.displayName, card.cardType)));
+  if ([...trade.cardType.options].some(option => option.value === currentCard)) trade.cardType.value = currentCard;
   updateRegions();
   renderMarket();
-}).catch(() => {
-  marketMessage = 'Rates are temporarily unavailable.';
+  populateRateEditor();
+}
+
+async function refreshSettings() {
+  const session = token;
+  const [profile, banks, saved] = await Promise.all([
+    api('/auth/me', undefined, true),
+    api('/wallet/banks', undefined, true),
+    api('/wallet/bank-accounts', undefined, true)
+  ]);
+  if (session !== token) return;
+  const fields = $('profile-form').elements;
+  fields.fullName.value = profile.user.fullName || '';
+  fields.email.value = profile.user.email || '';
+  fields.phone.value = profile.user.phone || '';
+  $('operator').hidden = $('admin-nav').hidden = profile.user.role !== 'admin';
+  if (!$('operator').hidden) await refreshReviews();
+  $('bank-form').elements.bankCode.replaceChildren(...banks.banks.map(bank => new Option(bank.name, bank.code)));
+  renderBanks(saved.bankAccounts);
+}
+
+function renderBanks(accounts) {
+  if (!accounts.length) return list('bank-accounts', [], 'No saved bank accounts.');
+  $('bank-accounts').replaceChildren(...accounts.map(bank => {
+    const row = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = bank.bankName + ' · •••• ' + bank.lastFour + (bank.isPrimary ? ' · Primary' : '');
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remove';
+    action(remove, 'click', async () => {
+      await api('/wallet/bank/' + encodeURIComponent(bank._id), undefined, true, 'DELETE');
+      const saved = await api('/wallet/bank-accounts', undefined, true);
+      renderBanks(saved.bankAccounts);
+    });
+    row.append(label, remove);
+    return row;
+  }));
+}
+
+action($('profile-form'), 'submit', async () => {
+  const { fullName, email } = Object.fromEntries(new FormData($('profile-form')));
+  const result = await api('/auth/me', { fullName, email }, true, 'PATCH');
+  $('notice').textContent = 'Profile saved.';
+  $('profile-form').elements.fullName.value = result.user.fullName;
+  $('profile-form').elements.email.value = result.user.email;
+});
+
+action($('bank-form'), 'submit', async () => {
+  const result = await api('/wallet/add-bank', Object.fromEntries(new FormData($('bank-form'))), true);
+  $('bank-form').reset();
+  renderBanks(result.bankAccounts);
+  $('notice').textContent = result.message;
+});
+
+const preview = $('card-preview');
+
+function clearCardPreview() {
+  preview.hidden = true;
+  preview.removeAttribute('src');
+}
+
+trade.cardImage.addEventListener('change', () => {
+  clearCardPreview();
+  const file = trade.cardImage.files[0];
+  if (!file) return;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    trade.cardImage.value = '';
+    $('notice').textContent = 'Choose a JPEG, PNG or WebP image no larger than 5 MB.';
+    return;
+  }
+  const reader = new FileReader();
+  reader.addEventListener('load', () => {
+    if (trade.cardImage.files[0] !== file) return;
+    preview.src = reader.result;
+    preview.hidden = false;
+  });
+  reader.readAsDataURL(file);
+});
+
+const editor = $('rate-editor').elements;
+
+function populateRateEditor() {
+  const brand = editor.cardType.value;
+  editor.cardType.replaceChildren(...browseCards.map(card => new Option(card.displayName, card.cardType)));
+  if (browseCards.some(card => card.cardType === brand)) editor.cardType.value = brand;
+  updateEditorCountries();
+}
+
+function updateEditorCountries() {
+  const existing = editor.region.value;
+  const card = browseCards.find(item => item.cardType === editor.cardType.value);
+  editor.region.replaceChildren(...(card?.regions || []).map(region => new Option(countryNames[region], region)));
+  if ([...editor.region.options].some(option => option.value === existing)) editor.region.value = existing;
+  loadEditorRates();
+}
+
+function loadEditorRates() {
+  const rate = rates.find(item => item.cardType === editor.cardType.value);
+  editor.physical.value = unitRate(rate, editor.region.value, 'physical') ?? 0;
+  editor.ecode.value = unitRate(rate, editor.region.value, 'ecode') ?? 0;
+}
+
+editor.cardType.addEventListener('change', updateEditorCountries);
+editor.region.addEventListener('change', loadEditorRates);
+action($('rate-editor'), 'submit', async () => {
+  await api('/rates/catalog/' + encodeURIComponent(editor.cardType.value), {
+    region: editor.region.value, physical: editor.physical.valueAsNumber, ecode: editor.ecode.valueAsNumber
+  }, true, 'PUT');
+  await refreshMarket();
+  $('notice').textContent = 'Rate published.';
+});
+
+async function refreshReviews() {
+  const session = token;
+  const result = await api('/admin/trades?status=pending&limit=12', undefined, true);
+  if (session !== token) return;
+  $('review-queue').replaceChildren();
+  if (!result.trades.length) {
+    $('review-queue').textContent = 'No trades awaiting review.';
+    return;
+  }
+  for (const item of result.trades) {
+    const row = document.createElement('form');
+    row.className = 'review-item inline-form';
+    const title = document.createElement('strong');
+    title.textContent = item.tradeId + ' · ' + item.cardType + ' · ' + item.denomination +
+      ' ' + (currencies[item.cardRegion] || item.cardRegion || 'USD') + ' · ' + money.format(item.nairaAmount);
+    row.append(title);
+    if (/^data:image\/(jpeg|png|webp);base64,/.test(item.cardImageUrl || '')) {
+      const photo = document.createElement('img');
+      photo.src = item.cardImageUrl;
+      photo.alt = 'Submitted gift card';
+      row.append(photo);
+    }
+    if (item.cardCode) {
+      const code = document.createElement('p');
+      code.textContent = 'Card code · ' + item.cardCode;
+      row.append(code);
+    }
+    const reason = document.createElement('input');
+    reason.placeholder = 'Reason for rejection';
+    reason.setAttribute('aria-label', 'Reason for rejection');
+    const approve = document.createElement('button');
+    approve.type = 'button';
+    approve.textContent = 'Approve and credit wallet';
+    const reject = document.createElement('button');
+    reject.type = 'button';
+    reject.textContent = 'Reject';
+    row.append(reason, approve, reject);
+    row.addEventListener('submit', event => event.preventDefault());
+    const path = '/admin/trades/' + encodeURIComponent(item._id);
+    action(approve, 'click', async () => {
+      if (!window.confirm('Credit ' + money.format(item.nairaAmount) + ' for ' + item.tradeId + '?')) return;
+      await api(path + '/approve', {}, true, 'PUT');
+      await refreshReviews();
+      $('notice').textContent = 'Trade approved and wallet credited.';
+    });
+    action(reject, 'click', async () => {
+      if (!reason.value.trim()) {
+        reason.focus();
+        throw new Error('Enter the reason for rejection.');
+      }
+      await api(path + '/reject', { reason: reason.value.trim() }, true, 'PUT');
+      await refreshReviews();
+      $('notice').textContent = 'Trade rejected.';
+    });
+    $('review-queue').append(row);
+  }
+}
+
+action($('reload-trades'), 'click', refreshReviews);
+
+$('card-search').addEventListener('input', renderMarket);
+$('category-filter').addEventListener('change', renderMarket);
+$('region-filter').addEventListener('change', renderMarket);
+refreshMarket().catch(() => {
+  marketMessage = 'The card market is temporarily unavailable.';
   renderMarket();
 });
-if (token) refreshAccount().catch(error => { $('notice').textContent = error.message; });
+if (token) Promise.all([refreshAccount(), refreshSettings()]).catch(error => {
+  $('notice').textContent = error.message;
+});

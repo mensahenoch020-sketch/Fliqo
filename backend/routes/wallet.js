@@ -4,6 +4,26 @@ const { protect } = require('../middleware/auth');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 
+const banks = [
+    { name: 'GTBank',        code: '058' }, { name: 'Access Bank',  code: '044' },
+    { name: 'First Bank',    code: '011' }, { name: 'UBA',          code: '033' },
+    { name: 'Zenith Bank',   code: '057' }, { name: 'Fidelity Bank', code: '070' },
+    { name: 'Opay',          code: '999992'}, { name: 'Palmpay',    code: '999991'},
+    { name: 'Kuda Bank',     code: '090267'}, { name: 'Moniepoint',  code: '090405'},
+    { name: 'Wema Bank',     code: '035' }, { name: 'Union Bank',   code: '032' },
+    { name: 'Polaris Bank',  code: '076' }, { name: 'Sterling Bank', code: '232' },
+  ];
+
+router.get('/bank-accounts', protect, (req, res) => {
+  res.json({ success: true, bankAccounts: publicBanks(req.user.bankAccounts), withdrawalsEnabled: false });
+});
+
+function publicBanks(accounts) {
+  return accounts.map(({ _id, bankName, accountNumber, isPrimary }) => ({
+    _id, bankName, lastFour: accountNumber?.slice(-4), isPrimary
+  }));
+}
+
 // GET /api/wallet/balance
 router.get('/balance', protect, async (req, res) => {
   const user = await User.findById(req.user._id).select('walletBalance totalEarned referralEarnings tradeCount');
@@ -24,32 +44,28 @@ router.get('/transactions', protect, async (req, res) => {
 
 // GET /api/wallet/banks
 router.get('/banks', protect, async (req, res) => {
-  const banks = [
-    { name: 'GTBank',        code: '058' }, { name: 'Access Bank',  code: '044' },
-    { name: 'First Bank',    code: '011' }, { name: 'UBA',          code: '033' },
-    { name: 'Zenith Bank',   code: '057' }, { name: 'Fidelity Bank', code: '070' },
-    { name: 'Opay',          code: '999992'}, { name: 'Palmpay',    code: '999991'},
-    { name: 'Kuda Bank',     code: '090267'}, { name: 'Moniepoint',  code: '090405'},
-    { name: 'Wema Bank',     code: '035' }, { name: 'Union Bank',   code: '032' },
-    { name: 'Polaris Bank',  code: '076' }, { name: 'Sterling Bank', code: '232' },
-  ];
   res.json({ success: true, banks });
 });
 
 // POST /api/wallet/add-bank
 router.post('/add-bank', protect, async (req, res) => {
   try {
-    const { bankName, bankCode, accountNumber, accountName, isPrimary } = req.body;
-    if (!bankName || !bankCode || !accountNumber || !accountName)
-      return res.status(400).json({ success: false, message: 'All bank fields required.' });
+    const { bankCode, accountNumber, accountName, isPrimary } = req.body;
+    const bankName = banks.find(bank => bank.code === bankCode)?.name;
+    if (!bankName || typeof accountNumber !== 'string' || !/^\d{10}$/.test(accountNumber) ||
+        typeof accountName !== 'string' || !accountName.trim() || accountName.length > 100)
+      return res.status(400).json({ success: false, message: 'Choose a bank and enter a valid account name and ten-digit number.' });
     const user = await User.findById(req.user._id);
-    if (isPrimary) user.bankAccounts.forEach(b => b.isPrimary = false);
+    if (user.bankAccounts.length >= 10) return res.status(400).json({ success: false, message: 'You can save up to 10 bank accounts.' });
+    if (user.bankAccounts.some(bank => bank.bankCode === bankCode && bank.accountNumber === accountNumber))
+      return res.status(409).json({ success: false, message: 'This account is already saved.' });
+    if (isPrimary === true) user.bankAccounts.forEach(b => b.isPrimary = false);
     user.bankAccounts.push({
       bankName, bankCode, accountNumber, accountName,
-      isPrimary: !!isPrimary || user.bankAccounts.length === 0
+      isPrimary: isPrimary === true || user.bankAccounts.length === 0
     });
     await user.save();
-    res.json({ success: true, message: 'Bank account added.', bankAccounts: user.bankAccounts });
+    res.json({ success: true, message: 'Bank account added.', bankAccounts: publicBanks(user.bankAccounts) });
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
 });
 
@@ -58,6 +74,7 @@ router.delete('/bank/:id', protect, async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
     user.bankAccounts = user.bankAccounts.filter(b => b._id.toString() !== req.params.id);
+    if (user.bankAccounts.length && !user.bankAccounts.some(bank => bank.isPrimary)) user.bankAccounts[0].isPrimary = true;
     await user.save();
     res.json({ success: true, message: 'Bank account removed.' });
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }

@@ -13,6 +13,8 @@
     <nav aria-label="Main navigation">
       <a href="#market">Market</a>
       <a href="#account" id="wallet-nav" hidden>Wallet</a>
+      <a href="#settings" id="settings-nav" hidden>Settings</a>
+      <a href="#operator" id="admin-nav" hidden>Admin</a>
       <a class="nav-action" href="#guest" id="account-nav">My account</a>
       <button id="logout" type="button" hidden>Log out</button>
     </nav>
@@ -31,6 +33,10 @@
       <div class="section-heading">
         <h2 id="market-title">Gift card market</h2>
         <label class="search-label">Search cards<input id="card-search" type="search" placeholder="Search by brand"></label>
+      </div>
+      <div class="filters">
+        <label>Category<select id="category-filter"><option value="">All categories</option><option value="shopping">Shopping</option><option value="gaming">Gaming</option><option value="music">Music</option><option value="other">Other</option></select></label>
+        <label>Country<select id="region-filter"><option value="">All countries</option><option value="US">United States</option><option value="UK">United Kingdom</option><option value="CA">Canada</option></select></label>
       </div>
       <p id="market-status" role="status">Loading card rates…</p>
       <ul id="rates" class="card-grid"></ul>
@@ -56,19 +62,67 @@
       </form>
     </section>
     <section id="account" aria-label="Trading account" tabindex="-1" hidden>
-      <article class="wallet"><h2>Wallet balance</h2><p id="balance">Loading…</p><p>Bank withdrawals are currently unavailable.</p></article>
+      <article class="wallet"><h2>Wallet balance</h2><p id="balance">Loading…</p><a class="cta" href="#payouts">Manage withdrawals</a></article>
       <form id="trade" tabindex="-1">
         <h2>Submit a card for review</h2>
         <label>Card<select name="cardType" required></select></label>
         <label>Region<select name="cardRegion" required></select></label>
         <label>Format<select name="cardSubType"><option value="physical">Physical card</option><option value="ecode">E-code</option></select></label>
-        <label>Card value in USD<input name="denomination" type="number" min="0.01" step="0.01" required></label>
-        <label id="image-field">Card image<input name="cardImage" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <label><span id="amount-label">Card value</span><input name="denomination" type="number" min="0.01" step="0.01" list="card-amounts" required></label>
+        <datalist id="card-amounts"><option value="10"><option value="25"><option value="50"><option value="100"></datalist>
+        <div class="amount-options" aria-label="Suggested card amounts">
+          <button type="button" data-amount="10">10</button><button type="button" data-amount="25">25</button>
+          <button type="button" data-amount="50">50</button><button type="button" data-amount="100">100</button>
+        </div>
+        <p class="quote" id="quote" role="status">Choose a card, country and amount for an estimate.</p>
+        <label id="image-field" class="upload-field">Upload card photo
+          <span>JPEG, PNG or WebP · Up to 5 MB</span>
+          <input name="cardImage" type="file" accept="image/jpeg,image/png,image/webp">
+          <img id="card-preview" alt="Preview of your card photo" hidden>
+        </label>
         <label id="code-field" hidden>Card code<input name="cardCode" autocomplete="off"></label>
         <button id="trade-submit" disabled>Submit trade</button>
       </form>
       <article class="history"><h2>Trade history</h2><ul id="trades"></ul></article>
       <article class="history"><h2>Wallet activity</h2><ul id="transactions"></ul></article>
+      <article id="payouts">
+        <h2>Withdrawals</h2>
+        <p id="payout-status">Bank payouts are currently unavailable.</p>
+        <h3>Saved bank accounts</h3>
+        <ul id="bank-accounts" class="bank-list"></ul>
+        <form id="bank-form" class="inline-form">
+          <label>Bank<select name="bankCode" required></select></label>
+          <label>Account holder<input name="accountName" maxlength="100" required></label>
+          <label>Account number<input name="accountNumber" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required></label>
+          <button>Save bank account</button>
+        </form>
+      </article>
+      <section id="settings" aria-labelledby="settings-title">
+        <form id="profile-form">
+          <h2 id="settings-title">Profile and settings</h2>
+          <label>Full name<input name="fullName" autocomplete="name" maxlength="100" required></label>
+          <label>Email<input name="email" type="email" autocomplete="email" maxlength="254"></label>
+          <label>Phone number<input name="phone" readonly></label>
+          <button>Save profile</button>
+        </form>
+      </section>
+      <section id="operator" aria-labelledby="operator-title" hidden>
+        <h2 id="operator-title">Admin console</h2>
+        <form id="rate-editor">
+          <h3>Publish a rate</h3>
+          <label>Card brand<select name="cardType" required></select></label>
+          <label>Country<select name="region" required></select></label>
+          <label>Physical card rate<input name="physical" type="number" min="0" max="100000" step="0.01" required></label>
+          <label>E-code rate<input name="ecode" type="number" min="0" max="100000" step="0.01" required></label>
+          <p>Enter naira per unit of card currency. Enter 0 to disable a format.</p>
+          <button>Publish rate</button>
+        </form>
+        <article>
+          <h3>Pending trades</h3>
+          <button type="button" id="reload-trades">Refresh queue</button>
+          <div id="review-queue"></div>
+        </article>
+      </section>
     </section>
 
   </main>

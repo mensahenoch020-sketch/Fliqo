@@ -148,4 +148,20 @@ router.post('/resend-otp', async (req, res) => {
 // GET /api/auth/me
 router.get('/me', protect, (req, res) => res.json({ success: true, user: req.user }));
 
+router.patch('/me', protect, async (req, res) => {
+  const { fullName, email } = req.body;
+  if (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 100 ||
+      typeof email !== 'string' || email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    return res.status(400).json({ success: false, message: 'Enter a name and a valid email address or leave email blank.' });
+  }
+  try {
+    const user = await User.findByIdAndUpdate(req.user._id,
+      { $set: { fullName: fullName.trim(), email: email.trim().toLowerCase() } },
+      { new: true, runValidators: true }).select('fullName email phone isVerified');
+    res.json({ success: true, user });
+  } catch {
+    res.status(500).json({ success: false, message: 'Profile could not be saved.' });
+  }
+});
+
 module.exports = router;
