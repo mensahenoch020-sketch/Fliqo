@@ -6,8 +6,8 @@
   <meta name="description" content="Check gift card rates, submit a card for review, and track your naira wallet on Fliqo.">
   <title>Fliqo · Sell gift cards for naira</title>
   <link rel="stylesheet" href="/palette.css">
-  <link rel="stylesheet" href="/landing.css?v=quote-1">
-  <script src="/landing.js?v=quote-1" defer></script>
+  <link rel="stylesheet" href="/landing.css?v=catalog-2">
+  <script src="/landing.js?v=catalog-2" defer></script>
 </head>
 <body>
   <header class="top">
@@ -30,7 +30,11 @@
           <a class="quiet" href="#card-rates">Check rates <span aria-hidden="true">→</span></a>
         </div>
       </div>
-      <img src="/assets/wallet-jade.webp" width="1120" height="747" alt="A dark jade leather wallet with two cards">
+      <div class="hero-cards" aria-label="Steam, Amazon and Apple gift card photos" role="img">
+        <img src="/assets/brands/products/amazon.webp" width="340" height="460" alt="">
+        <img src="/assets/brands/products/steam.webp" width="340" height="460" alt="">
+        <img src="/assets/brands/products/apple.webp" width="340" height="460" alt="">
+      </div>
     </section>
     <section class="rate-section" id="card-rates" aria-labelledby="quote-title">
       <div>
@@ -64,6 +68,12 @@
       <ul class="brands" id="public-brands">
         <li>Amazon</li><li>Apple</li><li>Steam</li><li>Google Play</li><li>Xbox</li><li>PlayStation</li>
       </ul>
+      <details id="other-brands" class="other-brands" hidden><summary>Show more card brands</summary><ul class="brands" id="secondary-brands"></ul></details>
+    </section>
+    <section class="region-section" aria-labelledby="region-title">
+      <h2 id="region-title">Explore by country</h2>
+      <p>Card availability varies by country and currency.</p>
+      <ul class="country-links" id="public-countries"></ul>
     </section>
     <section id="how" aria-labelledby="how-title">
       <h2 id="how-title">How it works</h2>

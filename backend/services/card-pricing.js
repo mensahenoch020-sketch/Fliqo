@@ -1,4 +1,11 @@
-const currencies = { US: 'USD', UK: 'GBP', CA: 'CAD' };
+const countryNames = {
+  US: 'United States', UK: 'United Kingdom', CA: 'Canada', AU: 'Australia',
+  DE: 'Germany', FR: 'France', CH: 'Switzerland', JP: 'Japan', EU: 'Eurozone'
+};
+const currencies = {
+  US: 'USD', UK: 'GBP', CA: 'CAD', AU: 'AUD',
+  DE: 'EUR', FR: 'EUR', CH: 'CHF', JP: 'JPY', EU: 'EUR'
+};
 
 function priceTrade(card, region, format, amount) {
   if (typeof region !== 'string' || !Object.hasOwn(currencies, region) ||
@@ -14,4 +21,4 @@ function priceTrade(card, region, format, amount) {
   return { region, currency: currencies[region], denomination, ratePerUnit, nairaAmount };
 }
 
-module.exports = { currencies, priceTrade };
+module.exports = { countries: countryNames, currencies, priceTrade };

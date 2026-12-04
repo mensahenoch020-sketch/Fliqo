@@ -695,3 +695,6 @@ button, .avatar, .brand > span:first-child, .app-nav a[aria-current=page] .app-i
     padding-bottom: calc(1rem + env(safe-area-inset-bottom));
   }
 }
+
+.tactile-card .product-photo { background: #fff; overflow: hidden; }
+.tactile-card .product-photo img { position: static; width: 100%; height: 100%; object-fit: contain; }

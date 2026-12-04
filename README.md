@@ -51,3 +51,9 @@ The public calculator uses only rates published by Fliqo operators. Cardtonic of
 
 The Amazon, Google Play, Steam and Xbox tiles use product photography from [EDEKA Dittrich's gift card display](https://edeka-dittrich.de/fileadmin/bilder/guthabenkarten-2021.jpg). Other cards use category artwork.
 The Apple and PlayStation tiles use product photography from [Aral’s gift card display](https://www.aral.de/content/dam/aral/business-sites/de/global/retail/images/Geschenkkarten/160804_01_Geschenkkarten_Gaming_Internet_Bezahlen.jpg).
+
+The expanded catalog offers country-specific choices across eight countries plus Eurozone card types. Cardtonic and Prestmit's public calculators informed the Steam and Paysafecard market priorities. The catalog adds no automatic prices or payout promises for those regions.
+
+The public gallery and app use [MCS product photos](https://www.mcs.eu/sortiment/sortimentsuebersicht/e-loading) for Amazon, Apple, Google Play, Netflix, Nintendo eShop, PlayStation, Roblox, Steam and Xbox, and [Aral's gift card display](https://www.aral.de/de/global/retail/images/Geschenkkarten/160804_01_Geschenkkarten_Gaming_Internet_Bezahlen.jpg) for Spotify. Printed amounts in the photos are product illustrations.
+
+For a provider feed, [register in the Prestmit sandbox](https://sandbox.prestmit.io), request API activation using the contact in [Prestmit's authentication guide](https://documentation.prestmit.io/docs/getting-started-api-keys-authentication), and retrieve the test key and secret in **Developers**. The [sell rate endpoint](https://documentation.prestmit.io/docs/about-sell-gift-card-rates) returns provider-specific variants, minimum amounts and rates. An integration must map those variants and honor their minimum amounts before any provider quote is offered to a customer. Store keys server-side only.

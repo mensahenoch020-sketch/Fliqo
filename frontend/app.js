@@ -28,7 +28,7 @@ let selectedCountry;
 let admin = false;
 let browseCards = [];
 let currencies = {};
-const countryNames = { US: 'United States', UK: 'United Kingdom', CA: 'Canada' };
+let countryNames = {};
 const categoryNames = { gaming: 'Gaming', shopping: 'Shopping', music: 'Music', other: 'Other' };
 
 async function api(path, body, authenticated = false, method = body ? 'POST' : 'GET') {
@@ -362,7 +362,10 @@ function renderMarket() {
   const country = $('region-filter').value;
   const category = $('category-filter').value;
   const catalog = new Map(browseCards.map(card => [card.cardType, card]));
-  rates.forEach(card => catalog.set(card.cardType, card));
+  rates.forEach(card => {
+    const entry = catalog.get(card.cardType);
+    catalog.set(card.cardType, { ...card, ...entry });
+  });
   const matches = [...catalog.values()].filter(card =>
     (!country || card.regions.includes(country)) && (!category || card.category === category) &&
     (card.displayName.toLowerCase().includes(query) || card.cardType.toLowerCase().includes(query)));
@@ -380,11 +383,20 @@ function renderMarket() {
     const badge = document.createElement('small');
     badge.textContent = currencies[region] || '';
     tile.append(name, badge);
-    if (cardImages.has(card.cardType)) {
+    if (card.photo || cardImages.has(card.cardType)) {
       const photo = document.createElement('div');
       photo.className = 'card-photo';
       photo.dataset.photo = card.cardType;
       photo.setAttribute('aria-hidden', 'true');
+      if (card.photo) {
+        const image = document.createElement('img');
+        image.src = card.photo;
+        image.alt = '';
+        image.loading = 'lazy';
+        photo.replaceChildren(image);
+        photo.classList.add('product-photo');
+        photo.removeAttribute('data-photo');
+      }
       tile.append(photo);
     }
     const meta = document.createElement('p');
@@ -423,6 +435,13 @@ async function refreshMarket() {
   const [catalog, pricing] = await Promise.all([api('/rates/catalog'), api('/rates')]);
   browseCards = catalog.cards;
   currencies = catalog.currencies;
+  countryNames = catalog.countries || { US: 'United States', UK: 'United Kingdom', CA: 'Canada' };
+  const regionFilter = $('region-filter');
+  const previousRegion = regionFilter.value;
+  const countryOptions = [...new Set(browseCards.flatMap(card => card.regions))];
+  regionFilter.replaceChildren(new Option('All countries', ''), ...countryOptions.map(region =>
+    new Option(countryNames[region] || region, region)));
+  if (countryOptions.includes(previousRegion)) regionFilter.value = previousRegion;
   rates = pricing.rates;
   marketMessage = rates.some(card => card.regions.some(region =>
     ['physical', 'ecode'].some(format => unitRate(card, region, format) > 0)))

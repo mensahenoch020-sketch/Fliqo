@@ -17,7 +17,7 @@ async function initPublicQuote() {
   const submit = document.getElementById('public-quote-submit');
   const continueTrade = document.getElementById('continue-trade');
   const { cardType, region, denomination } = form.elements;
-  const countryNames = { US: 'United States', UK: 'United Kingdom', CA: 'Canada' };
+  let countryNames;
   const amount = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' });
   let generation = 0;
   let catalog;
@@ -48,23 +48,57 @@ async function initPublicQuote() {
     const response = await fetch('/api/rates/catalog');
     if (!response.ok) throw new Error('Catalog unavailable.');
     catalog = await response.json();
+    countryNames = catalog.countries || {};
     cardType.replaceChildren(...catalog.cards.map(card => new Option(card.displayName, card.cardType)));
     cardType.disabled = region.disabled = false;
     updateCard();
 
-    const brands = document.getElementById('public-brands');
-    brands.replaceChildren(...catalog.cards.map(card => {
+    function brandLink(card) {
       const item = document.createElement('li');
       const link = document.createElement('a');
       link.href = '#card-rates';
-      link.textContent = card.displayName;
+      if (card.photo) {
+        const image = document.createElement('img');
+        image.src = card.photo;
+        image.alt = '';
+        image.loading = 'lazy';
+        link.append(image);
+      }
+      const label = document.createElement('span');
+      label.textContent = card.displayName === 'Amazon US' ? 'Amazon' : card.displayName;
+      link.append(label);
       link.addEventListener('click', () => {
         cardType.value = card.cardType;
         updateCard();
       });
       item.append(link);
       return item;
+    }
+
+    const featured = catalog.cards.filter(card => card.photo);
+    const other = catalog.cards.filter(card => !card.photo);
+    document.getElementById('public-brands').replaceChildren(...featured.map(brandLink));
+    document.getElementById('secondary-brands').replaceChildren(...other.map(brandLink));
+    document.getElementById('other-brands').hidden = !other.length;
+    const countries = document.getElementById('public-countries');
+    countries.replaceChildren(...Object.entries(countryNames).map(([code, name]) => {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = '#card-rates';
+      link.textContent = name + ' · ' + catalog.currencies[code];
+      link.addEventListener('click', () => {
+        const card = catalog.cards.find(item => item.cardType === cardType.value && item.regions.includes(code)) ||
+          catalog.cards.find(item => item.regions.includes(code));
+        if (!card) return;
+        cardType.value = card.cardType;
+        updateCard();
+        region.value = code;
+        updateCountry();
+      });
+      item.append(link);
+      return item;
     }));
+
   } catch {
     status.textContent = 'Rates are temporarily unavailable. Try refreshing the page.';
     return;

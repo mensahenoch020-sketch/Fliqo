@@ -3,12 +3,12 @@ const router = express.Router();
 const { protect, adminOnly } = require('../middleware/auth');
 const Rate = require('../models/Rate');
 const defaults = require('../services/card-catalog');
-const { currencies, priceTrade } = require('../services/card-pricing');
+const { countries, currencies, priceTrade } = require('../services/card-pricing');
 
 router.get('/catalog', (req, res) => {
-  res.json({ cards: defaults.map(({ cardType, displayName, category, regions }) => ({
-    cardType, displayName, category, regions
-  })), currencies });
+  res.json({ cards: defaults.map(({ cardType, displayName, category, regions, photo }) => ({
+    cardType, displayName, category, regions, photo
+  })), countries, currencies });
 });
 
 // GET /api/rates  (public)
