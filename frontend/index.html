@@ -10,28 +10,32 @@
 <body>
   <header class="site-header">
     <a class="brand" href="/" aria-label="Fliqo home"><span aria-hidden="true">F</span> fliqo<span class="brand-dot">.</span></a>
-    <nav aria-label="Main navigation">
-      <a href="#calculator">Calculator</a>
-      <a href="#market">Market</a>
-      <a href="#account" id="wallet-nav" hidden>Wallet</a>
-      <a href="#settings" id="settings-nav" hidden>Settings</a>
-      <a href="#operator" id="admin-nav" hidden>Admin</a>
-      <a class="nav-action" href="#guest" id="account-nav">My account</a>
-      <button id="theme-toggle" type="button" aria-pressed="false">Dark mode</button>
-      <button id="logout" type="button" hidden>Log out</button>
-    </nav>
+    <div class="header-actions">
+      <button class="icon-button" id="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" data-icon="moon"></button>
+      <button class="icon-button" id="notification-nav" type="button" aria-label="Notifications" data-route="notifications" data-icon="bell" hidden></button>
+      <a class="avatar" id="settings-nav" href="#settings" aria-label="Profile and settings" data-route="settings" hidden>F</a>
+    </div>
   </header>
+  <nav class="app-nav" aria-label="Main navigation">
+    <a href="#market" data-route="market" data-icon="grid">Market</a>
+    <a href="#calculator" data-route="calculator" data-icon="calculator">Rates</a>
+    <a href="#guest" id="account-nav" data-route="guest" data-icon="person">Account</a>
+    <a href="#wallet" id="wallet-nav" data-route="wallet" data-icon="wallet" hidden>Wallet</a>
+    <a href="#sell" id="sell-nav" data-route="sell" data-icon="plus" hidden>Sell</a>
+    <a href="#activity" id="activity-nav" data-route="activity" data-icon="activity" hidden>Activity</a>
+    <a href="#more" id="more-nav" data-route="more" data-icon="more" hidden>More</a>
+  </nav>
   <main>
-    <section class="hero" aria-labelledby="page-title">
+    <section class="hero" data-screen="market" aria-labelledby="page-title">
       <div class="hero-copy">
         <h1 id="page-title">Gift cards<br>to <em>naira.</em></h1>
-        <p>Browse gift cards, check rates, and send your card for review. Approved trades are credited to your Fliqo wallet.</p>
+        <p>Check rates, sell a gift card, and get credited to your Fliqo wallet.</p>
         <a class="cta" href="#market">Explore the market <span aria-hidden="true">↗</span></a>
       </div>
       <img src="/assets/gift-cards.webp" width="850" height="567" alt="">
     </section>
     <p id="notice" role="status"></p>
-    <section id="market" aria-labelledby="market-title">
+    <section id="market" data-screen="market" aria-labelledby="market-title">
       <div class="section-heading">
         <h2 id="market-title">Gift card market</h2>
         <label class="search-label">Search cards<input id="card-search" type="search" placeholder="Search by brand"></label>
@@ -43,7 +47,7 @@
       <p id="market-status" role="status">Loading card rates…</p>
       <ul id="rates" class="card-grid"></ul>
     </section>
-    <section id="calculator" aria-labelledby="calculator-title">
+    <section id="calculator" data-screen="calculator" hidden aria-labelledby="calculator-title">
       <form id="calculator-form">
         <h2 id="calculator-title">Rate calculator</h2>
         <div class="calculator-grid">
@@ -55,7 +59,7 @@
         <output id="calculator-result" aria-live="polite">Choose a card and enter its value.</output>
       </form>
     </section>
-    <section id="guest" aria-label="Account" tabindex="-1">
+    <section id="guest" data-screen="guest" hidden aria-label="Account" tabindex="-1">
       <div class="account-intro">
         <h2>Your Fliqo wallet</h2>
         <p>Sign in to submit cards and track your trades and wallet activity in one place.</p>
@@ -76,15 +80,18 @@
       </form>
     </section>
     <section id="account" aria-label="Trading account" tabindex="-1" hidden>
-      <nav class="account-nav" aria-label="Account navigation">
-        <button type="button" data-pane="wallet" aria-pressed="true">Wallet</button>
-        <button type="button" data-pane="sell" aria-pressed="false">Sell a card</button>
-        <button type="button" data-pane="activity" aria-pressed="false">Transactions</button>
-        <button type="button" data-pane="notifications" aria-pressed="false">Notifications</button>
-        <button type="button" data-pane="rewards" aria-pressed="false">Rewards</button>
-        <button type="button" data-pane="help" aria-pressed="false">Support</button>
-      </nav>
-      <article class="wallet" data-panel="wallet"><h2>Wallet balance</h2><p id="balance">Loading…</p><p>Approved trades and eligible rewards are credited here.</p></article>
+      <div class="view-head">
+        <h1 id="view-title">Wallet</h1>
+      </div>
+      <section class="settings-menu" data-panel="more" hidden>
+        <a href="#settings" data-route="settings" data-icon="settings">Profile and settings</a>
+        <a href="#rewards" data-route="rewards" data-icon="gift">Referral rewards</a>
+        <a href="#notifications" data-route="notifications" data-icon="bell">Notifications</a>
+        <a href="#help" data-route="help" data-icon="help">Support</a>
+        <a href="#admin" id="admin-nav" data-route="admin" data-icon="shield" hidden>Admin console</a>
+        <button id="logout" type="button" data-icon="logout" hidden>Log out</button>
+      </section>
+      <article class="wallet" data-panel="wallet"><h2 data-icon="wallet">Available balance</h2><p id="balance">Loading…</p><a class="cta" href="#sell" data-route="sell" data-icon="plus">Sell a card</a></article>
       <form id="trade" tabindex="-1" data-panel="sell" hidden>
         <h2>Submit a card for review</h2>
         <label>Card<select name="cardType" required></select></label>
@@ -105,10 +112,10 @@
         <label id="code-field" hidden>Card code<input name="cardCode" autocomplete="off"></label>
         <button id="trade-submit" disabled>Submit trade</button>
       </form>
-      <article class="history" data-panel="activity" hidden><h2>Trade history</h2><ul id="trades"></ul></article>
-      <article class="history" data-panel="activity" hidden><h2>Wallet activity</h2><ul id="transactions"></ul></article>
+      <article class="history" data-panel="activity" hidden><h2 data-icon="card">Trade history</h2><ul id="trades"></ul></article>
+      <article class="history" data-panel="activity" hidden><h2 data-icon="activity">Wallet activity</h2><ul id="transactions"></ul></article>
       <article id="payouts" data-panel="wallet">
-        <h2>Bank accounts</h2>
+        <h2 data-icon="bank">Bank accounts</h2>
         <p id="payout-status">Bank payouts are currently unavailable.</p>
         <p>Fliqo deposit account numbers are not issued yet. Add your own Nigerian bank account for future withdrawals.</p>
         <h3>Saved accounts</h3>
@@ -145,7 +152,7 @@
         <button type="button" id="copy-referral">Copy link</button>
       </article>
       <article data-panel="help" hidden>
-        <h2>Contact support</h2>
+        <h2 data-icon="help">Contact support</h2>
         <form class="inline-form" id="support-form">
           <label>Subject<input name="subject" maxlength="120" required></label>
           <label>Message<textarea name="message" rows="4" maxlength="2000" required></textarea></label>
@@ -177,6 +184,6 @@
     </section>
 
   </main>
-  <footer>Fliqo · Gift card trading <a href="#guest" id="contact-link">Contact us</a></footer>
+
 </body>
 </html>

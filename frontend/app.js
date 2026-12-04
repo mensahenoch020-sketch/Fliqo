@@ -56,8 +56,7 @@ function list(id, rows, empty) {
 function showGuest() {
   token = null;
   sessionStorage.removeItem('fliqo-token');
-  $('guest').hidden = false;
-  $('account').hidden = true;
+
   $('logout').hidden = true;
   $('account-nav').hidden = false;
   $('wallet-nav').hidden = true;
@@ -65,7 +64,7 @@ function showGuest() {
   $('operator').hidden = true;
   $('admin-nav').hidden = true;
   admin = false;
-  $('contact-link').href = '#guest';
+
   $('support-tickets').replaceChildren();
   $('support-inbox').replaceChildren();
   document.body.classList.remove('signed-in');
@@ -80,6 +79,8 @@ function showGuest() {
   $('balance').textContent = 'Loading…';
   $('trades').replaceChildren();
   $('transactions').replaceChildren();
+  updateNavigation();
+  navigate('guest');
 }
 
 async function refreshAccount() {
@@ -97,14 +98,13 @@ async function refreshAccount() {
   list('transactions', activity.transactions.map(tx =>
     tx.description + ' · ' + money.format(tx.type === 'debit' ? -tx.amount : tx.amount)),
   'No transactions yet.');
-  $('guest').hidden = true;
-  $('account').hidden = false;
+
   $('logout').hidden = false;
   $('account-nav').hidden = true;
   $('wallet-nav').hidden = false;
   $('settings-nav').hidden = false;
-  $('contact-link').href = '#support';
-  document.body.classList.add('signed-in');
+
+  updateNavigation();
   list('notifications', trades.trades.map(item => item.tradeId + ' · ' + item.cardType + ' · ' + item.status), 'No trade updates yet.');
 }
 
@@ -122,11 +122,10 @@ async function signIn(result) {
   $('auth').reset();
   $('verify').reset();
   await Promise.all([refreshAccount(), refreshSettings()]);
-  if (selectedCard && !$('account').hidden) {
+  if (selectedCard && token) {
     selectCard(selectedCard, selectedCountry);
-  } else if (!$('account').hidden) {
-    showPane('wallet');
-    $('account').focus();
+  } else if (token) {
+    navigate('wallet');
   }
 }
 
@@ -213,13 +212,14 @@ action($('trade'), 'submit', async () => {
 function selectCard(cardType, region = $('region-filter').value) {
   selectedCard = cardType;
   selectedCountry = region;
-  if ($('account').hidden) {
+  if (!token) {
+    navigate('guest');
     $('guest').focus();
     return;
   }
   trade.cardType.value = cardType;
   updateRegions(region);
-  showPane('sell');
+  navigate('sell');
   $('trade').focus();
 }
 
@@ -270,6 +270,7 @@ function renderMarket() {
         if (region) return selectCard(card.cardType, region);
         calculator.cardType.value = card.cardType;
         updateCalculatorRegions(country);
+        navigate('calculator');
         calculator.amount.focus();
       });
       item.append(button);
@@ -502,25 +503,55 @@ calculator.region.addEventListener('change', updateCalculator);
 calculator.format.addEventListener('change', updateCalculator);
 calculator.amount.addEventListener('input', updateCalculator);
 
-const tabs = [...document.querySelectorAll('[data-pane]')];
 const panels = [...document.querySelectorAll('[data-panel]')];
+const screens = [...document.querySelectorAll('[data-screen]')];
+const navLinks = [...document.querySelectorAll('.app-nav [data-route]')];
+const titles = {
+  wallet: 'Wallet', sell: 'Sell a card', activity: 'Activity', settings: 'Settings',
+  notifications: 'Notifications', rewards: 'Rewards', help: 'Support', admin: 'Admin',
+  more: 'More'
+};
 
-function showPane(pane) {
-  if (pane === 'admin' && !admin) return;
-  panels.forEach(panel => { panel.hidden = panel.dataset.panel !== pane; });
-  tabs.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.pane === pane)));
+function updateNavigation() {
+  $('account-nav').hidden = Boolean(token);
+  for (const id of ['wallet-nav', 'sell-nav', 'activity-nav', 'more-nav', 'settings-nav', 'notification-nav', 'logout']) {
+    $(id).hidden = !token;
+  }
+  $('admin-nav').hidden = !admin;
+  document.body.classList.toggle('signed-in', Boolean(token));
 }
 
-async function openPane(pane) {
-  showPane(pane);
+function showScreen() {
+  const requested = location.hash.slice(1);
+  const publicScreen = ['market', 'calculator', 'guest'].includes(requested);
+  let route = publicScreen || Object.hasOwn(titles, requested) ? requested : token ? 'wallet' : 'market';
+  if (!token && Object.hasOwn(titles, route)) route = 'guest';
+  if (token && route === 'guest') route = 'wallet';
+  if (route === 'admin' && !admin) route = 'more';
+
+  const accountScreen = Object.hasOwn(titles, route);
+  $('account').hidden = !accountScreen;
+  screens.forEach(screen => { screen.hidden = screen.dataset.screen !== route; });
+  panels.forEach(panel => { panel.hidden = panel.dataset.panel !== route; });
+  if (accountScreen) $('view-title').textContent = titles[route];
+  document.body.dataset.view = route;
+  const active = ['settings', 'notifications', 'rewards', 'help', 'admin'].includes(route) ? 'more' : route;
+  navLinks.forEach(link => {
+    if (link.dataset.route === active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  return route;
+}
+
+async function refreshScreen(route) {
   try {
-    if (pane === 'help') await refreshTickets();
-    if (pane === 'admin' && admin) await Promise.all([refreshReviews(), refreshInbox()]);
-    if (pane === 'settings') {
+    if (route === 'help') await refreshTickets();
+    if (route === 'admin' && admin) await Promise.all([refreshReviews(), refreshInbox()]);
+    if (route === 'settings') {
       const status = await api('/cards/kyc', undefined, true);
       $('identity-status').textContent = status.status === 'verified' ? 'Identity verified' : 'Identity status · ' + status.status;
     }
-    if (pane === 'rewards') {
+    if (route === 'rewards') {
       const rewards = await api('/referrals/my', undefined, true);
       $('reward-total').textContent = money.format(rewards.earnings) + ' earned · ' + rewards.count + ' verified referrals';
       $('referral-link').value = new URL(rewards.referralPath, location.origin).href;
@@ -530,21 +561,53 @@ async function openPane(pane) {
   }
 }
 
-tabs.forEach(button => button.addEventListener('click', () => openPane(button.dataset.pane)));
-[
-  ['wallet-nav', 'wallet'], ['settings-nav', 'settings'], ['admin-nav', 'admin']
-].forEach(([id, pane]) => $(id).addEventListener('click', () => openPane(pane)));
-$('contact-link').addEventListener('click', event => {
-  if ($('account').hidden) return;
+function navigate(route) {
+  if (location.hash !== '#' + route) history.pushState(null, '', '#' + route);
+  refreshScreen(showScreen());
+  window.scrollTo(0, 0);
+}
+
+document.querySelectorAll('[data-route]').forEach(link => link.addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  openPane('help');
-  $('support-form').elements.subject.focus();
-});
+  navigate(link.dataset.route);
+}));
+window.addEventListener('popstate', () => refreshScreen(showScreen()));
+
+const iconPaths = {
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  calculator: '<rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M8 7h8M8 12h1m6 0h1m-8 5h1m6 0h1"/>',
+  person: '<circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2"/>',
+  wallet: '<path d="M20 8V6a2 2 0 0 0-2-2H6a3 3 0 0 0 0 6h14a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2H6a3 3 0 0 1-3-3V7"/><path d="M21 13h-5a2 2 0 1 0 0 4h5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  activity: '<path d="M6 7h14m-14 5h14m-14 5h14M3 7h.1M3 12h.1M3 17h.1"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M4 9l2 1v4l-2 1 2 3 2-1 3 2v2h3v-2l3-2 2 1 2-3-2-1v-4l2-1-2-3-2 1-3-2V3h-3v2L8 7 6 6z"/>',
+  gift: '<rect x="4" y="11" width="16" height="10" rx="1"/><path d="M12 21V7M3 7h18v4H3zM12 7H8.5a2 2 0 1 1 2-2zm0 0h3.5a2 2 0 1 0-2-2z"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>',
+  help: '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.5-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M9 11h6m-6 4h4"/>',
+  shield: '<path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="m8 12 3 3 5-6"/>',
+  logout: '<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m4-13 5 5-5 5m-6-5h11"/>',
+  moon: '<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  bank: '<path d="m3 9 9-5 9 5H3zm2 2v7m5-7v7m4-7v7m5-7v7M3 20h18"/>',
+  card: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-14 5h3"/>'
+};
+
+function setIcon(element, name) {
+  element.querySelector('.app-icon')?.remove();
+  element.insertAdjacentHTML('afterbegin',
+    '<svg class="app-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    iconPaths[name] + '</svg>');
+}
+
+document.querySelectorAll('[data-icon]').forEach(element => setIcon(element, element.dataset.icon));
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   $('theme-toggle').setAttribute('aria-pressed', String(theme === 'dark'));
-  $('theme-toggle').textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+  $('theme-toggle').setAttribute('aria-label', theme === 'dark' ? 'Light mode' : 'Dark mode');
+  setIcon($('theme-toggle'), theme === 'dark' ? 'sun' : 'moon');
 }
 
 applyTheme(localStorage.getItem('fliqo-theme') || 'light');
@@ -622,6 +685,8 @@ refreshMarket().catch(() => {
   marketMessage = 'The card market is temporarily unavailable.';
   renderMarket();
 });
-if (token) Promise.all([refreshAccount(), refreshSettings()]).catch(error => {
+updateNavigation();
+showScreen();
+if (token) Promise.all([refreshAccount(), refreshSettings()]).then(() => refreshScreen(showScreen())).catch(error => {
   $('notice').textContent = error.message;
 });
