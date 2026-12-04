@@ -15,6 +15,7 @@ function writePreference(storageName, key, value) {
 }
 
 let token = readPreference('sessionStorage', 'fliqo-token');
+let authenticated = false;
 let balanceText = 'Loading…';
 let balanceHidden = false;
 let userId;
@@ -72,10 +73,10 @@ function list(id, rows, empty) {
 
 function showGuest() {
   token = null;
+  authenticated = false;
   writePreference('sessionStorage', 'fliqo-token', null);
 
   $('logout').hidden = true;
-  $('account-nav').hidden = false;
   $('settings-nav').hidden = true;
   $('operator').hidden = true;
   $('admin-nav').hidden = true;
@@ -165,17 +166,18 @@ function openVerification(id) {
 }
 
 async function signIn(result) {
+  const requested = location.hash.slice(1);
   token = result.token;
+  authenticated = true;
   writePreference('sessionStorage', 'fliqo-token', token);
   $('auth').reset();
   $('verify').reset();
-  navigate('wallet');
+  updateNavigation();
+  navigate(requested && requested !== 'guest' ? requested : 'wallet');
   await Promise.allSettled([refreshAccount(), refreshSettings()]);
-  if (selectedCard && token) {
-    selectCard(selectedCard, selectedCountry, selectedFormat);
-  } else if (token) {
-    navigate('wallet');
-  }
+  if (!authenticated) return;
+  if (selectedCard) selectCard(selectedCard, selectedCountry, selectedFormat);
+  else if (requested === 'admin' && admin) navigate('admin');
 }
 
 function setAuthMode(signup) {
@@ -191,7 +193,8 @@ function setAuthMode(signup) {
 }
 $('login-mode').addEventListener('click', () => setAuthMode(false));
 $('signup-mode').addEventListener('click', () => setAuthMode(true));
-if (new URLSearchParams(location.search).has('ref')) setAuthMode(true);
+const entry = new URLSearchParams(location.search);
+if (entry.has('ref') || entry.get('mode') === 'signup') setAuthMode(true);
 action($('auth'), 'submit', async () => {
   const fields = Object.fromEntries(new FormData($('auth')));
   const referral = new URLSearchParams(location.search).get('ref');
@@ -361,10 +364,10 @@ async function refreshMarket() {
   updateCalculatorRegions();
 }
 
-async function refreshSettings() {
+async function refreshSettings(verifiedProfile) {
   const session = token;
   const [profile, banks, saved] = await Promise.all([
-    api('/auth/me', undefined, true),
+    verifiedProfile || api('/auth/me', undefined, true),
     api('/wallet/banks', undefined, true),
     api('/wallet/bank-accounts', undefined, true)
   ]);
@@ -374,7 +377,7 @@ async function refreshSettings() {
   fields.email.value = profile.user.email || '';
   fields.phone.value = profile.user.phone || '';
   admin = profile.user.role === 'admin';
-  $('admin-nav').hidden = !admin;
+  $('admin-nav').hidden = !authenticated || !admin;
   if (admin) await refreshReviews();
   $('bank-form').elements.bankCode.replaceChildren(...banks.banks.map(bank => new Option(bank.name, bank.code)));
   renderBanks(saved.bankAccounts);
@@ -590,22 +593,21 @@ const titles = {
 };
 
 function updateNavigation() {
-  $('account-nav').hidden = Boolean(token);
-  $('calculator-nav').hidden = Boolean(token);
+  document.querySelector('.app-nav').hidden = !authenticated;
   for (const id of ['sell-nav', 'activity-nav', 'more-nav', 'settings-nav', 'notification-nav', 'logout']) {
-    $(id).hidden = !token;
+    $(id).hidden = !authenticated;
   }
-  $('admin-nav').hidden = !admin;
-  document.body.classList.toggle('signed-in', Boolean(token));
+  $('admin-nav').hidden = !authenticated || !admin;
+  document.body.classList.toggle('signed-in', authenticated);
 }
 
 function showScreen() {
   const requested = location.hash.slice(1);
   const publicScreen = ['market', 'calculator', 'guest'].includes(requested);
   let route = publicScreen || Object.prototype.hasOwnProperty.call(titles, requested) ? requested : token ? 'wallet' : 'guest';
-  $('account-gate').hidden = Boolean(token) || !Object.prototype.hasOwnProperty.call(titles, route);
-  if (!token && Object.prototype.hasOwnProperty.call(titles, route)) route = 'guest';
-  if (token && route === 'guest') route = 'wallet';
+  $('account-gate').hidden = authenticated || !requested || requested === 'guest';
+  if (!authenticated) route = 'guest';
+  if (authenticated && route === 'guest') route = 'wallet';
   if (route === 'admin' && !admin) route = 'more';
 
   const accountScreen = Object.prototype.hasOwnProperty.call(titles, route);
@@ -772,6 +774,14 @@ $('balance-toggle').addEventListener('click', () => {
 });
 updateNavigation();
 showScreen();
-if (token) Promise.all([refreshAccount(), refreshSettings()]).then(() => refreshScreen(showScreen())).catch(error => {
-  $('notice').textContent = error.message;
-});
+if (token) {
+  api('/auth/me', undefined, true).then(async profile => {
+    authenticated = true;
+    updateNavigation();
+    showScreen();
+    await Promise.all([refreshAccount(), refreshSettings(profile)]);
+    await refreshScreen(showScreen());
+  }).catch(error => {
+    $('notice').textContent = error.message;
+  });
+}

@@ -42,7 +42,9 @@ app.get('/health', (req, res) => {
   const ready = mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({ status: ready ? 'ok' : 'unavailable' });
 });
-app.use(express.static(path.join(__dirname, '../frontend')));
+const frontend = path.join(__dirname, '../frontend');
+app.get('/app', (req, res) => res.sendFile('app.html', { root: frontend }));
+app.use(express.static(frontend));
 
 app.use((req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
 app.use((err, req, res, next) => {

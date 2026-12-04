@@ -10,7 +10,7 @@ router.get('/my', protect, async (req, res) => {
     res.json({
       success: true,
       referralCode: user.referralCode,
-      referralPath: `/?ref=${encodeURIComponent(user.referralCode)}#guest`,
+      referralPath: `/app?ref=${encodeURIComponent(user.referralCode)}#guest`,
       earnings: user.referralEarnings,
       count: user.referralCount,
       referrals

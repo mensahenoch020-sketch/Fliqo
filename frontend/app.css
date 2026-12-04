@@ -609,3 +609,4 @@ body[data-view=wallet] #settings-nav, body[data-view=wallet] #theme-toggle { dis
 }
 #calculator-amount-options { margin-bottom: .75rem; }
 .amount-options button { min-width: 2.65rem; min-height: 2.25rem; }
+body[data-view=guest] main { width: min(61rem, calc(100% - 2rem)); margin: 1.4rem auto 2.2rem; }
