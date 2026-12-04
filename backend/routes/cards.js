@@ -28,19 +28,12 @@ router.delete('/rate-alert/:alertId', protect, async (req, res) => {
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
 });
 
-// POST /api/cards/kyc
-router.post('/kyc', protect, async (req, res) => {
-  try {
-    const { bvn, nin } = req.body;
-    if (!bvn && !nin)
-      return res.status(400).json({ success: false, message: 'BVN or NIN required.' });
-    const user = await User.findById(req.user._id);
-    if (bvn) user.kyc.bvn = bvn;
-    if (nin) user.kyc.nin = nin;
-    user.kyc.status = 'submitted';
-    await user.save();
-    res.json({ success: true, message: 'KYC submitted. Verification takes up to 24 hours.' });
-  } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
+router.get('/kyc', protect, (req, res) => {
+  res.json({ status: req.user.kyc?.status || 'pending', available: false });
+});
+
+router.post('/kyc', protect, (req, res) => {
+  res.status(503).json({ message: 'Identity submissions are unavailable until a verification provider is connected.' });
 });
 
 module.exports = router;

@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const express = require('express');
 const router = express.Router();
 const { protect, adminOnly } = require('../middleware/auth');
@@ -38,33 +39,38 @@ router.get('/trades', async (req, res) => {
 // PUT /api/admin/trades/:id/approve
 router.put('/trades/:id/approve', async (req, res) => {
   try {
-    const trade = await Trade.findById(req.params.id).populate('user');
-    if (!trade) return res.status(404).json({ success: false, message: 'Trade not found.' });
-    if (!['pending', 'verifying'].includes(trade.status))
-      return res.status(400).json({ success: false, message: `Cannot approve trade with status: ${trade.status}` });
+    const trade = await mongoose.connection.transaction(async session => {
+      const pending = await Trade.findOne({
+        _id: req.params.id, status: { $in: ['pending', 'verifying'] }
+      }).session(session);
+      if (!pending) return null;
 
-    const user = await User.findById(trade.user._id);
-    const balanceBefore = user.walletBalance;
-    user.walletBalance += trade.nairaAmount;
-    user.totalEarned   += trade.nairaAmount;
-    user.tradeCount    += 1;
-    user.totalTraded   += trade.denomination;
-    await user.save();
+      const now = new Date();
+      pending.status = 'paid';
+      pending.reviewedBy = req.user._id;
+      pending.reviewedAt = now;
+      pending.paidAt = now;
+      pending.completedAt = now;
+      pending.processingTime = Math.round((now - pending.createdAt) / 1000);
+      await pending.save({ session });
 
-    trade.status = 'paid';
-    trade.reviewedBy = req.user._id;
-    trade.reviewedAt = new Date();
-    trade.paidAt = new Date();
-    trade.completedAt = new Date();
-    trade.processingTime = Math.round((Date.now() - trade.createdAt) / 1000);
-    await trade.save();
+      const user = await User.findByIdAndUpdate(pending.user, {
+        $inc: {
+          walletBalance: pending.nairaAmount, totalEarned: pending.nairaAmount,
+          tradeCount: 1, totalTraded: pending.denomination
+        }
+      }, { new: true, session });
+      if (!user) throw new Error('Trade owner is missing.');
 
-    await Transaction.create({
-      user: user._id, type: 'credit', category: 'trade',
-      amount: trade.nairaAmount, balanceBefore, balanceAfter: user.walletBalance,
-      description: `${trade.cardType} $${trade.denomination} trade`,
-      reference: trade.tradeId, status: 'completed'
+      await Transaction.create([{
+        user: user._id, type: 'credit', category: 'trade',
+        amount: pending.nairaAmount, balanceBefore: user.walletBalance - pending.nairaAmount,
+        balanceAfter: user.walletBalance, description: pending.cardType + ' gift card trade',
+        reference: pending.tradeId, status: 'completed'
+      }], { session });
+      return pending;
     });
+    if (!trade) return res.status(409).json({ success: false, message: 'Trade is unavailable for approval.' });
 
     res.json({ success: true, message: 'Trade approved. Wallet credited.', trade });
   } catch (e) {
@@ -78,7 +84,7 @@ router.put('/trades/:id/reject', async (req, res) => {
   try {
     const { reason } = req.body;
     if (!reason) return res.status(400).json({ success: false, message: 'Reject reason required.' });
-    const trade = await Trade.findByIdAndUpdate(req.params.id,
+    const trade = await Trade.findOneAndUpdate({ _id: req.params.id, status: { $in: ['pending', 'verifying'] } },
       { status: 'rejected', rejectReason: reason, reviewedBy: req.user._id, reviewedAt: new Date() },
       { new: true }
     );
