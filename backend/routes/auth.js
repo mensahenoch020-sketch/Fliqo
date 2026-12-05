@@ -198,7 +198,7 @@ router.get('/me', protect, (req, res) => {
   const { fullName, email, phone, isVerified, role, signupEmail } = req.user;
   res.json({
     success: true,
-    user: { fullName, email, phone, isVerified, role, verification: signupEmail ? 'email' : 'sms' }
+    user: { fullName, email, phone, isVerified, role, avatar: req.user.avatar || 'initial', verification: signupEmail ? 'email' : 'sms' }
   });
 });
 
@@ -228,15 +228,17 @@ router.post('/password', protect, async (req, res, next) => {
 });
 
 router.patch('/me', protect, async (req, res) => {
-  const { fullName, email } = req.body;
+  const { fullName, email, avatar } = req.body;
+  if (avatar !== undefined && !['initial', 'panda', 'fox', 'cat'].includes(avatar))
+    return res.status(400).json({ message: 'Choose an available avatar.' });
   if (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 100 ||
       typeof email !== 'string' || email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return res.status(400).json({ success: false, message: 'Enter a name and a valid email address or leave email blank.' });
   }
   try {
     const user = await User.findByIdAndUpdate(req.user._id,
-      { $set: { fullName: fullName.trim(), email: email.trim().toLowerCase() } },
-      { new: true, runValidators: true }).select('fullName email phone isVerified');
+      { $set: { fullName: fullName.trim(), email: email.trim().toLowerCase(), ...(avatar === undefined ? {} : { avatar }) } },
+      { new: true, runValidators: true }).select('fullName email phone isVerified avatar');
     res.json({ success: true, user });
   } catch {
     res.status(500).json({ success: false, message: 'Profile could not be saved.' });

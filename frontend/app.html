@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="icon" href="/assets/fliqo-mark.svg">
   <title>Fliqo App · Gift card trading</title>
   <link rel="stylesheet" href="/palette.css">
   <link rel="stylesheet" href="/app.css?v=account-1">
@@ -10,7 +11,7 @@
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="/" aria-label="Fliqo home"><span aria-hidden="true">F</span> fliqo<span class="brand-dot">.</span></a>
+    <a class="brand" href="/" aria-label="Fliqo home"><img src="/assets/fliqo-mark.svg" width="34" height="34" alt=""> fliqo<span class="brand-dot">.</span></a>
     <button class="icon-button wallet-menu" type="button" aria-label="Open menu" data-route="more" data-icon="grid"></button>
     <div class="wallet-heading"><strong>Wallet</strong><span>Balance and activity</span></div>
     <div class="header-actions">
@@ -120,7 +121,8 @@
           <h2 id="wallet-actions-title">Quick actions</h2>
           <div>
             <a href="#sell" data-route="sell" data-icon="card">Sell card</a>
-            <a href="#banking" data-route="banking" data-icon="bank">Banks</a>
+            <a href="#banking" data-route="banking" data-icon="bank">Withdraw</a>
+            <a href="#crypto" data-route="crypto" data-icon="wallet">Crypto</a>
             <a href="#rewards" data-route="rewards" data-icon="gift">Rewards</a>
             <a href="#help" data-route="help" data-icon="help">Support</a>
           </div>
@@ -150,7 +152,7 @@
         <div class="amount-options" id="trade-amount-options" role="group" aria-label="Suggested trade amounts"></div>
         <p class="quote" id="quote" role="status">Choose a card, country and amount for an estimate.</p>
         <label id="image-field" class="upload-field">Upload card photo
-          <span>JPEG, PNG or WebP · Up to 5 MB</span>
+          <span>Show the complete card clearly in one photo. Only include the card you are selling. An admin will review it before crediting your wallet. JPEG, PNG or WebP · Up to 5 MB</span>
           <input name="cardImage" type="file" accept="image/jpeg,image/png,image/webp">
           <img id="card-preview" alt="Preview of your card photo" hidden>
         </label>
@@ -159,6 +161,15 @@
       </form>
       <article class="history" data-panel="activity" hidden><h2 data-icon="card">Trade history</h2><ul id="trades"></ul></article>
       <article class="history" data-panel="activity" hidden><h2 data-icon="activity">Wallet activity</h2><ul id="transactions"></ul></article>
+      <article data-panel="crypto" hidden>
+        <h2>Crypto converter</h2>
+        <form id="crypto-convert">
+          <label>Amount<input name="amount" type="number" min="0.00000001" step="any" required></label>
+          <label>From<select name="from"><option>BTC</option><option>ETH</option><option>USDT</option></select></label>
+          <label>To<select name="to"><option>NGN</option><option>BTC</option><option>ETH</option><option>USDT</option></select></label>
+          <button>Convert</button><output id="crypto-result" aria-live="polite"></output>
+        </form><p>Indicative market prices. Crypto deposits and sales are currently unavailable.</p>
+      </article>
       <article id="payouts" data-panel="banking" hidden>
         <h2 data-icon="bank">Bank accounts</h2>
         <p id="payout-status">Bank payouts are currently unavailable.</p>
@@ -186,12 +197,14 @@
           <a href="#help" data-route="help" data-icon="help">Contact support</a>
           <button type="button" id="request-deletion" data-icon="trash">Request account deletion</button>
           <a href="#more" data-route="more" data-icon="more">More tools</a>
+          <button type="button" id="settings-logout" data-icon="logout">Log out</button>
         </div>
       </section>
       <section id="settings" aria-labelledby="settings-title" data-panel="profile" hidden>
         <form id="profile-form">
           <h2 id="settings-title">Profile</h2>
           <label>Full name<input name="fullName" autocomplete="name" maxlength="100" required></label>
+          <label>Avatar<select name="avatar"><option value="initial">My initial</option><option value="panda">🐼 Panda</option><option value="fox">🦊 Fox</option><option value="cat">🐱 Cat</option></select></label>
           <label>Contact email<input name="email" type="email" autocomplete="email" maxlength="254"></label>
           <label>Phone number<input name="phone" readonly></label>
           <button>Save profile</button>

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const express = require('express');
 const router = express.Router();
+const { matchesCardImage } = require('../services/card-image');
 const multer = require('multer');
 const { protect } = require('../middleware/auth');
 const Trade = require('../models/Trade');
@@ -9,7 +10,7 @@ const Rate = require('../models/Rate');
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { files: 1, fields: 8, fieldSize: 4096, fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) cb(null, true);
     else cb(Object.assign(new Error('Use a JPEG, PNG or WebP image.'), { status: 400 }), false);
@@ -32,6 +33,9 @@ router.post('/submit', protect, upload.single('cardImage'), async (req, res) => 
       return res.status(400).json({ success: false, message: 'Card region or format is unsupported.' });
     if (cardSubType === 'physical' ? !req.file : typeof cardCode !== 'string' || !cardCode.trim())
       return res.status(400).json({ success: false, message: 'Provide a card image or e-code for the selected format.' });
+
+    if (req.file && (cardSubType !== 'physical' || !matchesCardImage(req.file.buffer, req.file.mimetype)))
+      return res.status(400).json({ message: 'Upload a JPEG, PNG or WebP photo for a physical card.' });
 
     const quote = priceTrade(rateDoc, cardRegion, cardSubType, denomination);
     if (!quote)

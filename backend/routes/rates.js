@@ -7,9 +7,41 @@ const defaults = require('../services/card-catalog');
 const { currentBenchmark } = require('../services/card-benchmarks');
 const { countries, currencies, priceTrade } = require('../services/card-pricing');
 
+let cryptoSnapshot;
+let pendingPrices;
+async function fetchPrices() {
+  const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether&vs_currencies=ngn&include_last_updated_at=true', { signal: AbortSignal.timeout(6000) });
+  if (!response.ok) throw new Error();
+  const data = await response.json();
+  const prices = { NGN: 1 };
+  let asOf = Date.now();
+  for (const [symbol, id] of Object.entries({ BTC: 'bitcoin', ETH: 'ethereum', USDT: 'tether' })) {
+    const quote = data[id];
+    if (!Number.isFinite(quote?.ngn) || quote.ngn <= 0 || !Number.isFinite(quote.last_updated_at)) throw new Error();
+    prices[symbol] = quote.ngn;
+    asOf = Math.min(asOf, quote.last_updated_at * 1000);
+  }
+  if (Date.now() - asOf > 300000) throw new Error();
+  return { prices, asOf, fetched: Date.now() };
+}
+router.get('/crypto', async (req, res) => {
+  try {
+    if (!cryptoSnapshot || Date.now() - cryptoSnapshot.fetched > 60000) {
+      pendingPrices ||= fetchPrices().finally(() => { pendingPrices = null; });
+      cryptoSnapshot = await pendingPrices;
+    }
+    res.json(cryptoSnapshot);
+  } catch {
+    res.status(503).json({ message: 'Crypto prices are temporarily unavailable.' });
+  }
+});
+
 router.get('/catalog', (req, res) => {
   res.json({ cards: defaults.map(({ cardType, displayName, category, regions, photo }) => ({
-    cardType, displayName, category, regions, photo
+    cardType, displayName, category, regions, photo,
+    estimates: Object.fromEntries(regions.map(region => [region, Object.fromEntries(
+      ['physical', 'ecode'].map(format => [format, currentBenchmark(cardType, region, format, 25).quote?.ratePerUnit || null])
+    )]))
   })), countries, currencies });
 });
 
