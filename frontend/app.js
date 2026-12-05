@@ -502,7 +502,10 @@ async function refreshSettings(verifiedProfile) {
   $('profile-name').textContent = profile.user.fullName || 'Your account';
   $('profile-initial').textContent = (profile.user.fullName || 'F').trim().charAt(0).toUpperCase();
   $('profile-phone').textContent = profile.user.phone || '';
-  $('phone-status').textContent = profile.user.isVerified ? 'Your phone number is verified.' : 'Your phone number is awaiting verification.';
+  const channel = profile.user.verification === 'email' ? 'Email' : 'Phone';
+  $('phone-status').textContent = profile.user.isVerified
+    ? channel + ' verification complete.'
+    : channel + ' verification pending.';
   admin = profile.user.role === 'admin';
   $('admin-nav').hidden = !authenticated || !admin;
   if (admin) await refreshReviews();

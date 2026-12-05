@@ -192,7 +192,13 @@ router.post('/resend-otp', async (req, res) => {
 });
 
 // GET /api/auth/me
-router.get('/me', protect, (req, res) => res.json({ success: true, user: { fullName: req.user.fullName, email: req.user.email, phone: req.user.phone, isVerified: req.user.isVerified, role: req.user.role } }));
+router.get('/me', protect, (req, res) => {
+  const { fullName, email, phone, isVerified, role, signupEmail } = req.user;
+  res.json({
+    success: true,
+    user: { fullName, email, phone, isVerified, role, verification: signupEmail ? 'email' : 'sms' }
+  });
+});
 
 router.patch('/me', protect, async (req, res) => {
   const { fullName, email } = req.body;
