@@ -62,7 +62,11 @@ async function connectDatabase() {
     await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
     console.log('Fliqo database connected');
   } catch (error) {
-    console.error('Fliqo database connection failed:', error.name, error.code || '');
+    const servers = [...(error.reason?.servers?.values() || [])];
+    const codes = new Set(servers.map(({ error: serverError }) =>
+      serverError?.cause?.code || serverError?.code || serverError?.name).filter(Boolean));
+    console.error('Fliqo database connection failed:', error.name, error.code || '',
+      error.reason?.type || '', [...codes].join(', '));
     setTimeout(connectDatabase, 15000).unref();
   }
 }
