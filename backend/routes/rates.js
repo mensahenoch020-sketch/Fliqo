@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const { protect, adminOnly } = require('../middleware/auth');
 const Rate = require('../models/Rate');
@@ -45,23 +46,72 @@ router.get('/calculate', async (req, res) => {
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
 });
 
+function validRateEntry(card, region, physical, ecode) {
+  return card?.regions.includes(region) &&
+    [physical, ecode].every(rate => Number.isFinite(rate) && rate >= 0 && rate <= 100000);
+}
+
+function catalogRateUpdate(card, region, physical, ecode, adminId) {
+  const { cardType, displayName, category, regions, isFeatured, sortOrder } = card;
+  const fields = { isActive: true, lastUpdatedBy: adminId };
+  const prices = { physical, ecode };
+  if (region === 'US') fields.rates = prices;
+  else fields['regionalRates.' + region] = prices;
+
+  return {
+    $set: fields,
+    $addToSet: { regions: { $each: regions } },
+    $setOnInsert: { cardType, displayName, category, isFeatured, sortOrder }
+  };
+}
+
+router.post('/catalog/bulk', protect, adminOnly, async (req, res, next) => {
+  const { csv } = req.body;
+  if (typeof csv !== 'string' || csv.length > 12000) {
+    return res.status(400).json({ message: 'Paste a CSV with up to 100 rate rows.' });
+  }
+  const lines = csv.trim().split(/\r?\n/);
+  if (lines.shift() !== 'cardType,region,physical,ecode' || !lines.length || lines.length > 100) {
+    return res.status(400).json({ message: 'Use the header cardType,region,physical,ecode followed by 1 to 100 rate rows.' });
+  }
+
+  const seen = new Set();
+  const operations = [];
+  for (const [index, line] of lines.entries()) {
+    const columns = line.split(',').map(value => value.trim());
+    const [type, region, physical, ecode] = columns;
+    const card = defaults.find(item => item.cardType === type);
+    const key = type + ':' + region;
+    if (columns.length !== 4 || ![physical, ecode].every(value => /^\d+(?:\.\d{1,2})?$/.test(value)) ||
+        !validRateEntry(card, region, Number(physical), Number(ecode)) || seen.has(key)) {
+      return res.status(400).json({ message: 'Check the card, region, rates and duplicates on CSV line ' + (index + 2) + '.' });
+    }
+    seen.add(key);
+    operations.push({ updateOne: {
+      filter: { cardType: type },
+      update: catalogRateUpdate(card, region, Number(physical), Number(ecode), req.user._id),
+      upsert: true
+    } });
+  }
+
+  try {
+    await mongoose.connection.transaction(session => Rate.bulkWrite(operations, { session, ordered: true }));
+    res.json({ success: true, count: operations.length });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.put('/catalog/:cardType', protect, adminOnly, async (req, res) => {
   const card = defaults.find(item => item.cardType === req.params.cardType);
   const { region, physical, ecode } = req.body;
-  if (!card || !card.regions.includes(region) ||
-      ![physical, ecode].every(rate => Number.isFinite(rate) && rate >= 0 && rate <= 100000)) {
+  if (!validRateEntry(card, region, physical, ecode)) {
     return res.status(400).json({ success: false, message: 'Choose a valid card and region and enter two valid rates.' });
   }
   try {
-    const { cardType, displayName, category, regions, isFeatured, sortOrder } = card;
-    const fields = { isActive: true };
-    if (region === 'US') fields.rates = { physical, ecode };
-    else fields['regionalRates.' + region] = { physical, ecode };
-    const rate = await Rate.findOneAndUpdate({ cardType }, {
-      $set: fields,
-      $addToSet: { regions: { $each: regions } },
-      $setOnInsert: { cardType, displayName, category, isFeatured, sortOrder }
-    }, { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: false });
+    const rate = await Rate.findOneAndUpdate({ cardType: card.cardType },
+      catalogRateUpdate(card, region, physical, ecode, req.user._id),
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: false });
     res.json({ success: true, rate });
   } catch {
     res.status(500).json({ success: false, message: 'Rate could not be saved.' });

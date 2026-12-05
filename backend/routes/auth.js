@@ -4,6 +4,7 @@ const Transaction = require('../models/Transaction');
 const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
 const { emailConfigured, sendVerificationEmail } = require('../services/verification-email');
@@ -29,7 +30,8 @@ function phoneVariants(phone, original) {
   return phone.startsWith('+234') ? [phone, original.trim(), '0' + phone.slice(4)] : [phone, original.trim()];
 }
 
-const signToken = id => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '30d' });
+const signToken = (id, version = 0) =>
+  jwt.sign({ id, version }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '30d' });
 
 const sendOTP = async (phone, otp) => {
   if (process.env.NODE_ENV !== 'production') {
@@ -128,7 +130,7 @@ router.post('/verify-otp', async (req, res) => {
     });
 
     if (!user) return res.status(400).json({ success: false, message: 'Code invalid or expired. Request a new code if needed.' });
-    res.json({ success: true, token: signToken(user._id), user });
+    res.json({ success: true, token: signToken(user._id, user.sessionVersion), user });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Server error.' });
   }
@@ -156,7 +158,7 @@ router.post('/login', async (req, res) => {
     }
     user.lastLogin = new Date();
     await user.save();
-    res.json({ success: true, token: signToken(user._id), user });
+    res.json({ success: true, token: signToken(user._id, user.sessionVersion), user });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Server error.' });
   }
@@ -198,6 +200,31 @@ router.get('/me', protect, (req, res) => {
     success: true,
     user: { fullName, email, phone, isVerified, role, verification: signupEmail ? 'email' : 'sms' }
   });
+});
+
+router.post('/password', protect, async (req, res, next) => {
+  const { currentPassword, newPassword } = req.body;
+  if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string' ||
+      newPassword.length < 8 || Buffer.byteLength(newPassword) > 72 || currentPassword === newPassword)
+    return res.status(400).json({ message: 'Enter your current password and choose a different password with at least 8 characters and no more than 72 bytes.' });
+
+  try {
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user?.isActive || !(await user.comparePassword(currentPassword)))
+      return res.status(400).json({ message: 'Current password is incorrect.' });
+
+    const hash = await bcrypt.hash(newPassword, 12);
+    const updated = await User.findOneAndUpdate(
+      { _id: user._id, password: user.password, isActive: true },
+      { $set: { password: hash }, $inc: { sessionVersion: 1 } },
+      { new: true, projection: { sessionVersion: 1 } }
+    );
+    if (!updated)
+      return res.status(409).json({ message: 'Your account changed. Sign in again to retry.' });
+    res.json({ token: signToken(updated._id, updated.sessionVersion), message: 'Password changed. Other sessions were signed out.' });
+  } catch (error) {
+    next(error);
+  }
 });
 
 router.patch('/me', protect, async (req, res) => {

@@ -33,13 +33,14 @@ const categoryNames = { gaming: 'Gaming', shopping: 'Shopping', music: 'Music', 
 
 async function api(path, body, authenticated = false, method = body ? 'POST' : 'GET') {
   const headers = {};
-  if (authenticated) headers.Authorization = 'Bearer ' + token;
+  const requestToken = token;
+  if (authenticated) headers.Authorization = 'Bearer ' + requestToken;
   if (body && !(body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(body);
   }
   const response = await fetch('/api' + path, { method, headers, body });
-  if (response.status === 401 && authenticated) showGuest();
+  if (response.status === 401 && authenticated && requestToken === token) showGuest();
   const result = await response.json();
   if (!response.ok) throw new Error(result.message || 'Request failed.');
   return result;
@@ -87,6 +88,11 @@ function showGuest() {
   document.body.classList.remove('signed-in');
   $('review-queue').replaceChildren();
   $('profile-form').reset();
+  $('change-password').reset();
+  notificationsAsOf = undefined;
+  $('notifications').replaceChildren();
+  $('read-notifications').disabled = true;
+  updateNotificationBadge(0);
   $('bank-form').reset();
   $('bank-accounts').replaceChildren();
   $('auth').hidden = false;
@@ -123,7 +129,52 @@ async function refreshAccount() {
   activity.status === 'fulfilled' ? 'No transactions yet.' : 'Wallet activity is temporarily unavailable.');
   renderRecent(transactions, activity.status === 'fulfilled');
   updateNavigation();
-  list('notifications', tradeRows.map(item => item.tradeId + ' · ' + item.cardType + ' · ' + item.status), 'No trade updates yet.');
+  void refreshNotifications();
+}
+
+let notificationsAsOf;
+let notificationsRequest = 0;
+const notificationDate = new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' });
+
+function updateNotificationBadge(unread) {
+  const bell = $('notification-nav');
+  bell.dataset.unread = unread ? String(unread) : '';
+  bell.setAttribute('aria-label', unread ? 'Notifications, ' + unread + ' unread' : 'Notifications');
+}
+
+async function refreshNotifications() {
+  if (!authenticated) return;
+  const session = token;
+  const request = ++notificationsRequest;
+  try {
+    const { items, asOf } = await api('/notifications', undefined, true);
+    if (session !== token || request !== notificationsRequest) return;
+    const unread = items.filter(item => item.unread).length;
+    notificationsAsOf = asOf;
+    updateNotificationBadge(unread);
+    $('read-notifications').disabled = !unread;
+    if (!items.length) return list('notifications', [], 'No notifications yet.');
+    $('notifications').replaceChildren(...items.map(item => {
+      const row = document.createElement('li');
+      row.classList.toggle('notification-unread', item.unread);
+      const link = document.createElement('a');
+      const route = item.type === 'support' ? 'help' : 'activity';
+      link.href = '#' + route;
+      const title = document.createElement('strong');
+      title.textContent = (item.unread ? 'New · ' : '') + item.title;
+      const description = document.createElement('span');
+      description.textContent = item.amount === undefined ? item.text : money.format(item.amount) + ' · ' + item.text;
+      const date = document.createElement('time');
+      date.dateTime = item.at;
+      date.textContent = notificationDate.format(new Date(item.at));
+      link.append(title, description, date);
+      row.append(link);
+      return row;
+    }));
+  } catch {
+    if (session === token && request === notificationsRequest && !notificationsAsOf)
+      list('notifications', [], 'Notifications are temporarily unavailable.');
+  }
 }
 
 function renderBalance() {
@@ -664,6 +715,14 @@ action($('rate-editor'), 'submit', async () => {
   $('notice').textContent = 'Rate published.';
 });
 
+action($('bulk-rate-editor'), 'submit', async () => {
+  const form = $('bulk-rate-editor');
+  const result = await api('/rates/catalog/bulk', { csv: form.elements.csv.value }, true);
+  form.reset();
+  $('notice').textContent = result.count + ' approved rate rows published.';
+  await refreshMarket();
+});
+
 async function refreshReviews() {
   const session = token;
   const result = await api('/admin/trades?status=pending&limit=12', undefined, true);
@@ -867,6 +926,7 @@ function showScreen() {
 
 async function refreshScreen(route) {
   try {
+    if (route === 'notifications') await refreshNotifications();
     if (route === 'help') await refreshTickets();
     if (route === 'admin' && admin) await Promise.all([refreshReviews(), refreshInbox(), refreshRatePreview()]);
     if (route === 'identity') {
@@ -952,6 +1012,37 @@ $('theme-toggle').addEventListener('click', () => {
   saveTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 });
 $('security-logout').addEventListener('click', showGuest);
+action($('change-password'), 'submit', async () => {
+  const form = $('change-password');
+  const { currentPassword, newPassword, confirmation } = Object.fromEntries(new FormData(form));
+  if (newPassword !== confirmation) throw new Error('Your new passwords do not match.');
+  const session = token;
+  const result = await api('/auth/password', { currentPassword, newPassword }, true);
+  if (session !== token) return;
+  token = result.token;
+  writePreference('sessionStorage', 'fliqo-token', token);
+  form.reset();
+  $('notice').textContent = result.message;
+});
+$('refresh-notifications').addEventListener('click', () => void refreshNotifications());
+$('read-notifications').addEventListener('click', async () => {
+  const session = token;
+  const button = $('read-notifications');
+  button.disabled = true;
+  try {
+    await api('/notifications/read', { asOf: notificationsAsOf }, true);
+    if (session === token) await refreshNotifications();
+  } catch (error) {
+    if (session !== token) return;
+    button.disabled = false;
+    $('notice').textContent = error.message;
+  }
+});
+setInterval(() => {
+  if (!document.hidden && authenticated && ($('notification-shortcut').checked || location.hash === '#notifications'))
+    void refreshNotifications();
+}, 90000);
+
 $('request-deletion').addEventListener('click', () => {
   navigate('help');
   $('support-form').elements.subject.value = 'Account deletion request';

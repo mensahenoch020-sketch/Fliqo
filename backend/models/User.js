@@ -8,6 +8,8 @@ const userSchema = new mongoose.Schema({
   signupEmail:   { type: String, unique: true, sparse: true, select: false },
   otpSentAt:     Date,
   otpAttempts:   Number,
+  notificationsReadAt: Date,
+  sessionVersion: { type: Number, default: 0 },
   password:      { type: String, required: true, minlength: 8 },
   walletBalance: { type: Number, default: 0, min: 0 },
   totalEarned:   { type: Number, default: 0 },

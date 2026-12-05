@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Fliqo App · Gift card trading</title>
   <link rel="stylesheet" href="/palette.css">
-  <link rel="stylesheet" href="/app.css?v=signup-2">
-  <script src="/app.js?v=signup-2" defer></script>
+  <link rel="stylesheet" href="/app.css?v=account-1">
+  <script src="/app.js?v=account-1" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -200,6 +200,13 @@
       <article data-panel="security" hidden>
         <h2>Account security</h2>
         <p id="phone-status"></p>
+        <form id="change-password">
+          <h3>Change password</h3>
+          <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+          <label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label>Confirm new password<input name="confirmation" type="password" autocomplete="new-password" minlength="8" required></label>
+          <button>Update password</button>
+        </form>
         <button type="button" id="security-logout" data-icon="logout">Log out of this device</button>
       </article>
       <article data-panel="display" hidden>
@@ -215,7 +222,11 @@
       <article data-panel="notifications" hidden>
         <h2>Notifications</h2>
         <label class="notification-setting"><input type="checkbox" id="notification-shortcut" checked> Show notifications shortcut on Wallet</label>
-        <ul class="activity-list" id="notifications"></ul>
+        <div class="notification-actions">
+          <button id="refresh-notifications" type="button">Refresh</button>
+          <button id="read-notifications" type="button" disabled>Mark all as read</button>
+        </div>
+        <ul class="activity-list" id="notifications" aria-live="polite"></ul>
       </article>
       <article data-panel="rewards" hidden>
         <h2>Referral rewards</h2>
@@ -252,6 +263,13 @@
           <label>E-code rate<input name="ecode" type="number" min="0" max="100000" step="0.01" required></label>
           <p>Enter naira per unit of card currency. Enter 0 to disable a format.</p>
           <button>Publish rate</button>
+        </form>
+        <form id="bulk-rate-editor">
+          <h3>Publish approved rates in bulk</h3>
+          <p>Paste a CSV with the header <code>cardType,region,physical,ecode</code>. Use the catalog codes and enter naira per unit of card currency. A rate of 0 disables that format.</p>
+          <label>Approved payout rates<textarea name="csv" rows="5" maxlength="12000" required></textarea></label>
+          <a href="/api/rates/catalog" target="_blank" rel="noopener">View card and region codes</a>
+          <button>Publish approved rates</button>
         </form>
         <article>
           <h3>Pending trades</h3>
