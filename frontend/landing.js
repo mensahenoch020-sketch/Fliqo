@@ -9,6 +9,12 @@ if (appRoutes.has(location.hash) || params.has('ref')) {
   location.replace('/app' + location.search + location.hash);
 } else {
   initPublicQuote();
+  const motion = document.querySelector('.motion-control');
+  motion.addEventListener('click', () => {
+    const paused = motion.getAttribute('aria-pressed') !== 'true';
+    motion.setAttribute('aria-pressed', String(paused));
+    motion.parentElement.classList.toggle('motion-paused', paused);
+  });
 }
 
 async function initPublicQuote() {
@@ -25,7 +31,7 @@ async function initPublicQuote() {
   function clearQuote() {
     generation++;
     continueTrade.hidden = true;
-    status.textContent = '';
+    status.textContent = 'Choose a card, format, and amount to check the rate.';
     submit.disabled = !region.value;
   }
 
@@ -51,6 +57,7 @@ async function initPublicQuote() {
     countryNames = catalog.countries || {};
     cardType.replaceChildren(...catalog.cards.map(card => new Option(card.displayName, card.cardType)));
     cardType.disabled = region.disabled = false;
+    if (catalog.cards.some(card => card.cardType === 'iTunes')) cardType.value = 'iTunes';
     updateCard();
 
     function brandLink(card) {
@@ -75,8 +82,8 @@ async function initPublicQuote() {
       return item;
     }
 
-    const featured = catalog.cards.filter(card => card.photo);
-    const other = catalog.cards.filter(card => !card.photo);
+    const featured = catalog.cards.slice(0, 10);
+    const other = catalog.cards.slice(10);
     document.getElementById('public-brands').replaceChildren(...featured.map(brandLink));
     document.getElementById('secondary-brands').replaceChildren(...other.map(brandLink));
     document.getElementById('other-brands').hidden = !other.length;
@@ -121,20 +128,32 @@ async function initPublicQuote() {
     const request = generation;
     const fields = new URLSearchParams(new FormData(form));
     submit.disabled = true;
-    status.textContent = 'Checking Fliqo rates…';
+    status.textContent = 'Checking rates…';
     try {
-      const response = await fetch('/api/rates/calculate?' + fields);
+      const lookup = async endpoint => {
+        try {
+          const response = await fetch('/api/rates/' + endpoint + '?' + fields, {
+            signal: AbortSignal.timeout(4500)
+          });
+          return { code: response.status, data: response.ok ? await response.json() : null };
+        } catch {
+          return { code: 0, data: null };
+        }
+      };
+      const [payout, benchmark] = await Promise.all([lookup('calculate'), lookup('benchmark')]);
       if (request !== generation) return;
-      if (response.status === 400 || response.status === 404) {
-        status.textContent = 'No published quote for this selection.';
-        return;
+      if (payout.data?.success) {
+        status.textContent = 'Estimated Fliqo wallet credit · ' + amount.format(payout.data.nairaAmount);
+        continueTrade.href = '/app?' + fields + '#sell';
+        continueTrade.hidden = false;
+      } else if (benchmark.data?.status === 'quoted') {
+        status.textContent = benchmark.data.source + ' market estimate · ' +
+          amount.format(benchmark.data.quote.nairaAmount) + '. Fliqo payout unavailable.';
+      } else if ([400, 404].includes(payout.code) && benchmark.data?.status === 'no_match') {
+        status.textContent = 'No rate for this selection.';
+      } else {
+        status.textContent = 'No quote available right now. Try a different card or check again later.';
       }
-      if (!response.ok) throw new Error('Quote unavailable.');
-      const quote = await response.json();
-      if (request !== generation) return;
-      status.textContent = 'Estimated wallet credit · ' + amount.format(quote.nairaAmount);
-      continueTrade.href = '/app?' + fields + '#sell';
-      continueTrade.hidden = false;
     } catch {
       if (request === generation) status.textContent = 'Could not check the rate. Try again.';
     } finally {

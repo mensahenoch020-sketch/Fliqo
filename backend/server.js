@@ -26,6 +26,10 @@ app.use('/api/', limiter);
 app.use(['/api/auth/register', '/api/auth/login', '/api/auth/verify-otp', '/api/auth/resend-otp'], authLimiter);
 app.use('/api/', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
+  const independentRate = req.method === 'GET' && /^\/rates\/(catalog|benchmark)\/?$/i.test(req.path);
+  if (!independentRate && mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ success: false, message: 'Account and trading services are temporarily unavailable. Please try again shortly.' });
+  }
   next();
 });
 
@@ -38,6 +42,7 @@ app.use('/api/referrals', require('./routes/referrals'));
 app.use('/api/support', require('./routes/support'));
 app.use('/api/admin',     require('./routes/admin'));
 
+app.get('/live', (req, res) => res.json({ status: 'ok' }));
 app.get('/health', (req, res) => {
   const ready = mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({ status: ready ? 'ok' : 'unavailable' });
@@ -52,21 +57,28 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ success: false, message: err.status && err.status < 500 ? err.message : 'Server error.' });
 });
 
-async function start() {
+async function connectDatabase() {
+  try {
+    await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+    console.log('Fliqo database connected');
+  } catch (error) {
+    console.error('Fliqo database connection failed:', error.name, error.code || '');
+    setTimeout(connectDatabase, 15000).unref();
+  }
+}
+
+function start() {
   if (!process.env.MONGODB_URI || !process.env.JWT_SECRET) {
     throw new Error('MONGODB_URI and JWT_SECRET are required.');
   }
-  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 });
+  mongoose.connection.on('disconnected', () => console.warn('Fliqo database disconnected'));
+  mongoose.connection.on('reconnected', () => console.log('Fliqo database reconnected'));
+  void connectDatabase();
   require('./services/card-benchmarks').startBenchmarks();
   const port = process.env.PORT || 5000;
   app.listen(port, '0.0.0.0', () => console.log('Fliqo listening on port', port));
 }
 
-if (require.main === module) {
-  start().catch(error => {
-    console.error('Fliqo startup failed:', error.name, error.code || 'Check database connectivity and required variables.');
-    process.exit(1);
-  });
-}
+if (require.main === module) start();
 
 module.exports = app;

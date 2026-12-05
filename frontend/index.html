@@ -6,8 +6,8 @@
   <meta name="description" content="Check gift card rates, submit a card for review, and track your naira wallet on Fliqo.">
   <title>Fliqo · Sell gift cards for naira</title>
   <link rel="stylesheet" href="/palette.css">
-  <link rel="stylesheet" href="/landing.css?v=catalog-2">
-  <script src="/landing.js?v=catalog-2" defer></script>
+  <link rel="stylesheet" href="/landing.css?v=motion-1">
+  <script src="/landing.js?v=motion-1" defer></script>
 </head>
 <body>
   <header class="top">
@@ -23,23 +23,24 @@
   <main>
     <section class="hero" aria-labelledby="headline">
       <div class="hero-copy">
-        <h1 id="headline">Your gift cards.<br><em>Your naira.</em></h1>
-        <p>Check your rate, submit your gift card for review, and track approved credits in your Fliqo wallet.</p>
+        <h1 id="headline">Gift cards in.<br><em>Naira out.</em></h1>
+        <p>Look up a gift card rate, send your card for review, and follow the payout in your Fliqo wallet.</p>
         <div class="hero-actions">
           <a class="button" href="/app?mode=signup">Create an account <span aria-hidden="true">→</span></a>
           <a class="quiet" href="#card-rates">Check rates <span aria-hidden="true">→</span></a>
         </div>
       </div>
-      <div class="hero-cards" aria-label="Steam, Amazon and Apple gift card photos" role="img">
-        <img src="/assets/brands/products/amazon.webp" width="340" height="460" alt="">
-        <img src="/assets/brands/products/steam.webp" width="340" height="460" alt="">
-        <img src="/assets/brands/products/apple.webp" width="340" height="460" alt="">
+      <div class="hero-cards">
+        <img src="/assets/brands/products/amazon.webp" width="340" height="460" alt="" aria-hidden="true">
+        <img src="/assets/brands/products/steam.webp" width="340" height="460" alt="" aria-hidden="true">
+        <img src="/assets/brands/products/apple.webp" width="340" height="460" alt="" aria-hidden="true">
+        <button type="button" class="motion-control" aria-pressed="false">Pause animation</button>
       </div>
     </section>
     <section class="rate-section" id="card-rates" aria-labelledby="quote-title">
       <div>
         <h2 id="quote-title">Check your gift card rate</h2>
-        <p>See the estimated naira credit before you sign in.</p>
+        <p>Compare a market estimate or see your Fliqo payout quote when one is available.</p>
       </div>
       <form id="public-quote">
         <div class="quote-fields">
@@ -85,8 +86,8 @@
     </section>
     <section class="faq" aria-labelledby="faq-title">
       <h2 id="faq-title">Common questions</h2>
-      <details><summary>Do I need an account to check a rate?</summary><p>You can check a published rate here. Sign in to submit a card or view your wallet.</p></details>
-      <details><summary>Why is there no rate for my card?</summary><p>Rates depend on the brand, country and format. If Fliqo hasn’t published a rate for your selection, the calculator shows it as unavailable.</p></details>
+      <details><summary>Do I need an account to check a rate?</summary><p>You can check market estimates and published Fliqo rates here. Sign in to submit a card or view your wallet.</p></details>
+      <details><summary>Why is there no rate for my card?</summary><p>Rates depend on brand, country, format, and amount. A market estimate gives you a separate reference when a matching quote is available.</p></details>
       <details><summary>When does my wallet get credited?</summary><p>Fliqo reviews the card after you submit it. Approved trades appear in your wallet and activity history.</p></details>
     </section>
     <section class="help" aria-labelledby="help-title">
