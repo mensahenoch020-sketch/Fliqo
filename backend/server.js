@@ -23,7 +23,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
 app.use('/api/', limiter);
-app.use(['/api/auth/register', '/api/auth/login', '/api/auth/verify-otp', '/api/auth/resend-otp', '/api/auth/password'], authLimiter);
+app.use(['/api/auth/register', '/api/auth/login', '/api/auth/verify-otp', '/api/auth/resend-otp', '/api/auth/password', '/api/auth/trade-pin'], authLimiter);
 app.use('/api/', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   const independentRate = req.method === 'GET' && /^\/rates\/(catalog|benchmark|crypto)\/?$/i.test(req.path);

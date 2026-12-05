@@ -8,6 +8,12 @@ const Trade = require('../models/Trade');
 const { priceTrade } = require('../services/card-pricing');
 const Rate = require('../models/Rate');
 
+const User = require('../models/User');
+const bcrypt = require('bcryptjs');
+const rateLimit = require('express-rate-limit');
+const tradeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, skipSuccessfulRequests: true,
+  keyGenerator: req => String(req.user._id), message: { message: 'Too many attempts. Try again in 15 minutes.' } });
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { files: 1, fields: 8, fieldSize: 4096, fileSize: 5 * 1024 * 1024 },
@@ -18,12 +24,18 @@ const upload = multer({
 });
 
 // POST /api/trades/submit
-router.post('/submit', protect, upload.single('cardImage'), async (req, res) => {
+router.post('/submit', protect, tradeLimiter, upload.single('cardImage'), async (req, res) => {
   try {
     const { cardType, cardSubType = 'physical', cardRegion = 'US', cardCode } = req.body;
     const denomination = Number(req.body.denomination);
     if (typeof cardType !== 'string' || !Number.isFinite(denomination) || denomination <= 0)
       return res.status(400).json({ success: false, message: 'cardType and denomination required.' });
+
+    const owner = await User.findById(req.user._id).select('+tradePinHash');
+    if (!owner?.isActive) return res.sendStatus(403);
+    if (owner.tradePinHash && (typeof req.body.pin !== 'string' || !/^\d{6}$/.test(req.body.pin) ||
+        !(await bcrypt.compare(req.body.pin, owner.tradePinHash))))
+      return res.status(403).json({ message: 'Enter your six-digit trade PIN.' });
 
     const rateDoc = await Rate.findOne({ cardType, isActive: true });
     if (!rateDoc)

@@ -157,6 +157,7 @@
           <img id="card-preview" alt="Preview of your card photo" hidden>
         </label>
         <label id="code-field" hidden>Card code<input name="cardCode" autocomplete="off"></label>
+        <label>Trade PIN (if enabled)<input name="pin" type="password" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"></label>
         <button id="trade-submit" disabled>Submit trade</button>
       </form>
       <article class="history" data-panel="activity" hidden><h2 data-icon="card">Trade history</h2><ul id="trades"></ul></article>
@@ -213,6 +214,12 @@
       <article data-panel="security" hidden>
         <h2>Account security</h2>
         <p id="phone-status"></p>
+        <form id="trade-pin-form">
+          <h3>Trade PIN</h3><p>Require a six-digit PIN when submitting a gift card.</p>
+          <label>Current password<input type="password" name="password" autocomplete="current-password" required></label>
+          <label>New PIN<input type="password" name="pin" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+          <button>Save trade PIN</button>
+        </form>
         <form id="change-password">
           <h3>Change password</h3>
           <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>

@@ -202,6 +202,21 @@ router.get('/me', protect, (req, res) => {
   });
 });
 
+router.post('/trade-pin', protect, async (req, res, next) => {
+  try {
+    const { password, pin } = req.body;
+    if (typeof password !== 'string' || typeof pin !== 'string' || !/^\d{6}$/.test(pin))
+      return res.status(400).json({ message: 'Enter your password and a six-digit PIN.' });
+    const user = await User.findById(req.user._id);
+    if (!user?.isActive || !(await user.comparePassword(password)))
+      return res.status(400).json({ message: 'Check your current password.' });
+    const result = await User.updateOne({ _id: user._id, password: user.password, isActive: true },
+      { $set: { tradePinHash: await bcrypt.hash(pin, 12) } });
+    if (!result.matchedCount) return res.status(409).json({ message: 'Sign in again and retry.' });
+    res.json({ message: 'Trade PIN saved.' });
+  } catch (error) { next(error); }
+});
+
 router.post('/password', protect, async (req, res, next) => {
   const { currentPassword, newPassword } = req.body;
   if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string' ||

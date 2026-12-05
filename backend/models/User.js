@@ -12,6 +12,7 @@ const userSchema = new mongoose.Schema({
   notificationsReadAt: Date,
   sessionVersion: { type: Number, default: 0 },
   password:      { type: String, required: true, minlength: 8 },
+  tradePinHash: { type: String, select: false },
   walletBalance: { type: Number, default: 0, min: 0 },
   totalEarned:   { type: Number, default: 0 },
   kyc: {
@@ -68,6 +69,7 @@ userSchema.methods.comparePassword = function(pwd) {
 userSchema.methods.toJSON = function() {
   const obj = this.toObject();
   delete obj.password;
+  delete obj.tradePinHash;
   delete obj.otp;
   delete obj.otpExpires;
   delete obj.otpSentAt;

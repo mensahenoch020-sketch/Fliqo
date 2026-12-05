@@ -89,6 +89,7 @@ function showGuest() {
   $('review-queue').replaceChildren();
   $('profile-form').reset();
   $('change-password').reset();
+  $('trade-pin-form').reset();
   notificationsAsOf = undefined;
   $('notifications').replaceChildren();
   $('read-notifications').disabled = true;
@@ -1041,6 +1042,12 @@ $('theme-toggle').addEventListener('click', () => {
 });
 $('settings-logout').addEventListener('click', showGuest);
 $('security-logout').addEventListener('click', showGuest);
+action($('trade-pin-form'), 'submit', async () => {
+  const form = $('trade-pin-form');
+  const result = await api('/auth/trade-pin', Object.fromEntries(new FormData(form)), true);
+  form.reset();
+  $('notice').textContent = result.message;
+});
 action($('change-password'), 'submit', async () => {
   const form = $('change-password');
   const { currentPassword, newPassword, confirmation } = Object.fromEntries(new FormData(form));
