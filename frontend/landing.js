@@ -147,7 +147,7 @@ async function initPublicQuote() {
         continueTrade.href = '/app?' + fields + '#sell';
         continueTrade.hidden = false;
       } else if (benchmark.data?.status === 'quoted') {
-        status.textContent = benchmark.data.source + ' market estimate · ' +
+        status.textContent = 'Market estimate · ' +
           amount.format(benchmark.data.quote.nairaAmount) + '. Fliqo payout unavailable.';
       } else if ([400, 404].includes(payout.code) && benchmark.data?.status === 'no_match') {
         status.textContent = 'No rate for this selection.';

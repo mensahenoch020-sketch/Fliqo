@@ -89,6 +89,7 @@ function showGuest() {
   $('review-queue').replaceChildren();
   $('profile-form').reset();
   $('change-password').reset();
+  $('trade-pin-form').reset();
   notificationsAsOf = undefined;
   $('notifications').replaceChildren();
   $('read-notifications').disabled = true;
@@ -478,7 +479,16 @@ function renderMarket() {
     }
     const meta = document.createElement('p');
     meta.className = 'card-meta';
-    meta.textContent = [categoryNames[card.category], countryNames[region]].filter(Boolean).join(' · ');
+    meta.textContent = country ? countryNames[region] : card.regions.map(code => countryNames[code] || code).join(' · ');
+    const regionPicker = document.createElement('select');
+    regionPicker.setAttribute('aria-label', name.textContent + ' country');
+    regionPicker.replaceChildren(...card.regions.map(code => new Option(countryNames[code] || code, code)));
+    regionPicker.value = region;
+    regionPicker.hidden = Boolean(country);
+    regionPicker.addEventListener('change', () => {
+      $('region-filter').value = regionPicker.value;
+      renderMarket();
+    });
     const formats = document.createElement('div');
     formats.className = 'card-formats';
 
@@ -490,7 +500,9 @@ function renderMarket() {
       const title = document.createElement('span');
       title.textContent = label;
       const value = document.createElement('strong');
-      value.textContent = rate > 0 ? money.format(rate) + '/' + currencies[region] : 'No rate yet';
+      value.textContent = rate > 0 ? money.format(rate) + '/' + currencies[region] : card.estimates?.[region]?.[format]
+        ? money.format(card.estimates[region][format]) + '/' + currencies[region] + ' estimate at 25 ' + currencies[region]
+        : 'Rate unavailable';
       button.append(title, value);
       button.setAttribute('aria-label', name.textContent + ' ' + label + ', ' + value.textContent);
       button.addEventListener('click', () => {
@@ -503,7 +515,7 @@ function renderMarket() {
       });
       formats.append(button);
     }
-    item.append(tile, meta, formats);
+    item.append(tile, meta, regionPicker, formats);
     return item;
   }));
 }
@@ -523,7 +535,7 @@ async function refreshMarket() {
   marketMessage = rates.some(card => card.regions.some(region =>
     ['physical', 'ecode'].some(format => unitRate(card, region, format) > 0)))
     ? 'Choose a country to see its published rates.'
-    : 'Trading opens when rates are published.';
+    : 'Market estimates update automatically. A published payout is required to sell.';
   const currentCard = trade.cardType.value;
   const tradableCatalog = new Map(browseCards.map(card => [card.cardType, card]));
   rates.forEach(card => tradableCatalog.set(card.cardType, card));
@@ -536,6 +548,12 @@ async function refreshMarket() {
   calculator.cardType.replaceChildren(...browseCards.map(card => new Option(card.displayName, card.cardType)));
   if (browseCards.some(card => card.cardType === previous)) calculator.cardType.value = previous;
   updateCalculatorRegions();
+}
+
+function setAvatar(user) {
+  const face = { panda: '🐼', fox: '🦊', cat: '🐱' }[user.avatar] || (user.fullName || 'F').trim().charAt(0).toUpperCase();
+  $('profile-initial').textContent = face;
+  $('settings-nav').textContent = face;
 }
 
 async function refreshSettings(verifiedProfile) {
@@ -551,7 +569,8 @@ async function refreshSettings(verifiedProfile) {
   fields.email.value = profile.user.email || '';
   fields.phone.value = profile.user.phone || '';
   $('profile-name').textContent = profile.user.fullName || 'Your account';
-  $('profile-initial').textContent = (profile.user.fullName || 'F').trim().charAt(0).toUpperCase();
+  fields.avatar.value = profile.user.avatar || 'initial';
+  setAvatar(profile.user);
   $('profile-phone').textContent = profile.user.phone || '';
   const channel = profile.user.verification === 'email' ? 'Email' : 'Phone';
   $('phone-status').textContent = profile.user.isVerified
@@ -584,13 +603,23 @@ function renderBanks(accounts) {
 }
 
 action($('profile-form'), 'submit', async () => {
-  const { fullName, email } = Object.fromEntries(new FormData($('profile-form')));
-  const result = await api('/auth/me', { fullName, email }, true, 'PATCH');
+  const { fullName, email, avatar } = Object.fromEntries(new FormData($('profile-form')));
+  const result = await api('/auth/me', { fullName, email, avatar }, true, 'PATCH');
   $('notice').textContent = 'Profile saved.';
   $('profile-name').textContent = result.user.fullName;
-  $('profile-initial').textContent = result.user.fullName.charAt(0).toUpperCase();
+  setAvatar(result.user);
   $('profile-form').elements.fullName.value = result.user.fullName;
   $('profile-form').elements.email.value = result.user.email;
+});
+
+action($('crypto-convert'), 'submit', async () => {
+  const { amount, from, to } = Object.fromEntries(new FormData($('crypto-convert')));
+  $('crypto-result').textContent = '';
+  const { prices, asOf } = await api('/rates/crypto');
+  const value = Number(amount) * prices[from] / prices[to];
+  if (!Number.isFinite(value) || value <= 0) throw new Error('Enter a valid amount.');
+  $('crypto-result').textContent = value.toLocaleString(undefined, { maximumFractionDigits: to === 'NGN' ? 2 : 8 }) +
+    ' ' + to + ' · Estimated at ' + new Date(asOf).toLocaleTimeString();
 });
 
 action($('bank-form'), 'submit', async () => {
@@ -882,7 +911,7 @@ const navLinks = [...document.querySelectorAll('.app-nav [data-route]')];
 const titles = {
   wallet: 'Wallet', sell: 'Sell a card', activity: 'Activity', settings: 'Settings',
   notifications: 'Notifications', rewards: 'Rewards', help: 'Support', admin: 'Admin',
-  banking: 'Bank accounts', more: 'Menu', profile: 'Profile', security: 'Security',
+  crypto: 'Crypto', banking: 'Withdraw to bank', more: 'Menu', profile: 'Profile', security: 'Security',
   identity: 'Identity verification', display: 'Display & accessibility'
 };
 
@@ -1011,7 +1040,14 @@ appearance.addEventListener('change', () => saveTheme(appearance.value));
 $('theme-toggle').addEventListener('click', () => {
   saveTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 });
+$('settings-logout').addEventListener('click', showGuest);
 $('security-logout').addEventListener('click', showGuest);
+action($('trade-pin-form'), 'submit', async () => {
+  const form = $('trade-pin-form');
+  const result = await api('/auth/trade-pin', Object.fromEntries(new FormData(form)), true);
+  form.reset();
+  $('notice').textContent = result.message;
+});
 action($('change-password'), 'submit', async () => {
   const form = $('change-password');
   const { currentPassword, newPassword, confirmation } = Object.fromEntries(new FormData(form));

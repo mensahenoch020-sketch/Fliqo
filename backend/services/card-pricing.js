@@ -1,6 +1,6 @@
 const countryNames = {
   US: 'United States', UK: 'United Kingdom', CA: 'Canada', AU: 'Australia',
-  DE: 'Germany', FR: 'France', CH: 'Switzerland', JP: 'Japan', EU: 'Eurozone'
+  DE: 'Germany', FR: 'France', CH: 'Switzerland', JP: 'Japan', EU: 'Eurozone (multi-country EUR cards)'
 };
 const currencies = {
   US: 'USD', UK: 'GBP', CA: 'CAD', AU: 'AUD',

@@ -16,17 +16,17 @@ app.use(helmet({
   }
 }));
 if (process.env.FRONTEND_URL) app.use(cors({ origin: process.env.FRONTEND_URL }));
-app.use(morgan('dev'));
+app.use(morgan(process.env.NODE_ENV === 'production' ? 'short' : 'dev'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
 app.use('/api/', limiter);
-app.use(['/api/auth/register', '/api/auth/login', '/api/auth/verify-otp', '/api/auth/resend-otp', '/api/auth/password'], authLimiter);
+app.use(['/api/auth/register', '/api/auth/login', '/api/auth/verify-otp', '/api/auth/resend-otp', '/api/auth/password', '/api/auth/trade-pin'], authLimiter);
 app.use('/api/', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
-  const independentRate = req.method === 'GET' && /^\/rates\/(catalog|benchmark)\/?$/i.test(req.path);
+  const independentRate = req.method === 'GET' && /^\/rates\/(catalog|benchmark|crypto)\/?$/i.test(req.path);
   if (!independentRate && mongoose.connection.readyState !== 1) {
     return res.status(503).json({ success: false, message: 'Account and trading services are temporarily unavailable. Please try again shortly.' });
   }
@@ -54,7 +54,8 @@ app.use(express.static(frontend));
 
 app.use((req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
 app.use((err, req, res, next) => {
-  console.error(err.stack);
+  if (err.name === 'MulterError') return res.status(400).json({ message: 'Upload one card photo of up to 5 MB and check the form fields.' });
+  console.error(err.name, err.status || 500);
   res.status(err.status || 500).json({ success: false, message: err.status && err.status < 500 ? err.message : 'Server error.' });
 });
 

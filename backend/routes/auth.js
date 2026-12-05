@@ -198,8 +198,23 @@ router.get('/me', protect, (req, res) => {
   const { fullName, email, phone, isVerified, role, signupEmail } = req.user;
   res.json({
     success: true,
-    user: { fullName, email, phone, isVerified, role, verification: signupEmail ? 'email' : 'sms' }
+    user: { fullName, email, phone, isVerified, role, avatar: req.user.avatar || 'initial', verification: signupEmail ? 'email' : 'sms' }
   });
+});
+
+router.post('/trade-pin', protect, async (req, res, next) => {
+  try {
+    const { password, pin } = req.body;
+    if (typeof password !== 'string' || typeof pin !== 'string' || !/^\d{6}$/.test(pin))
+      return res.status(400).json({ message: 'Enter your password and a six-digit PIN.' });
+    const user = await User.findById(req.user._id);
+    if (!user?.isActive || !(await user.comparePassword(password)))
+      return res.status(400).json({ message: 'Check your current password.' });
+    const result = await User.updateOne({ _id: user._id, password: user.password, isActive: true },
+      { $set: { tradePinHash: await bcrypt.hash(pin, 12) } });
+    if (!result.matchedCount) return res.status(409).json({ message: 'Sign in again and retry.' });
+    res.json({ message: 'Trade PIN saved.' });
+  } catch (error) { next(error); }
 });
 
 router.post('/password', protect, async (req, res, next) => {
@@ -228,15 +243,17 @@ router.post('/password', protect, async (req, res, next) => {
 });
 
 router.patch('/me', protect, async (req, res) => {
-  const { fullName, email } = req.body;
+  const { fullName, email, avatar } = req.body;
+  if (avatar !== undefined && !['initial', 'panda', 'fox', 'cat'].includes(avatar))
+    return res.status(400).json({ message: 'Choose an available avatar.' });
   if (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 100 ||
       typeof email !== 'string' || email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return res.status(400).json({ success: false, message: 'Enter a name and a valid email address or leave email blank.' });
   }
   try {
     const user = await User.findByIdAndUpdate(req.user._id,
-      { $set: { fullName: fullName.trim(), email: email.trim().toLowerCase() } },
-      { new: true, runValidators: true }).select('fullName email phone isVerified');
+      { $set: { fullName: fullName.trim(), email: email.trim().toLowerCase(), ...(avatar === undefined ? {} : { avatar }) } },
+      { new: true, runValidators: true }).select('fullName email phone isVerified avatar');
     res.json({ success: true, user });
   } catch {
     res.status(500).json({ success: false, message: 'Profile could not be saved.' });
