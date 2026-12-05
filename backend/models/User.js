@@ -5,6 +5,9 @@ const userSchema = new mongoose.Schema({
   fullName:      { type: String, required: true, trim: true },
   phone:         { type: String, required: true, unique: true, trim: true },
   email:         { type: String, trim: true, lowercase: true },
+  signupEmail:   { type: String, unique: true, sparse: true, select: false },
+  otpSentAt:     Date,
+  otpAttempts:   Number,
   password:      { type: String, required: true, minlength: 8 },
   walletBalance: { type: Number, default: 0, min: 0 },
   totalEarned:   { type: Number, default: 0 },
@@ -64,6 +67,9 @@ userSchema.methods.toJSON = function() {
   delete obj.password;
   delete obj.otp;
   delete obj.otpExpires;
+  delete obj.otpSentAt;
+  delete obj.otpAttempts;
+  delete obj.signupEmail;
   return obj;
 };
 

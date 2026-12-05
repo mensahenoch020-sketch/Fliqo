@@ -157,7 +157,8 @@ function renderRecent(transactions, available) {
   }));
 }
 
-function openVerification(id) {
+function openVerification(id, channel) {
+  $('verification-title').textContent = channel === 'sms' ? 'Verify your phone' : 'Verify your email';
   userId = id;
   $('auth').hidden = true;
   $('verify').hidden = false;
@@ -171,6 +172,8 @@ async function signIn(result) {
   authenticated = true;
   writePreference('sessionStorage', 'fliqo-token', token);
   $('auth').reset();
+  $('auth').elements.password.type = 'password';
+  $('auth').elements.confirmPassword.type = 'password';
   $('verify').reset();
   updateNavigation();
   navigate(requested && requested !== 'guest' ? requested : 'wallet');
@@ -182,8 +185,15 @@ async function signIn(result) {
 
 function setAuthMode(signup) {
   signingUp = signup;
-  $('name-field').hidden = !signup;
-  $('auth').elements.fullName.required = signup;
+  const fields = $('auth').elements;
+  $('signup-fields').hidden = !signup;
+  $('confirm-password-field').hidden = !signup;
+  $('login-field').hidden = signup;
+  fields.identifier.disabled = signup;
+  for (const name of ['fullName', 'email', 'phone', 'confirmPassword']) {
+    fields[name].disabled = !signup;
+    fields[name].required = signup;
+  }
   $('auth').elements.password.autocomplete = signup ? 'new-password' : 'current-password';
   $('auth').elements.password.minLength = signup ? 8 : 1;
   $('auth-title').textContent = signup ? 'Create your account' : 'Welcome back';
@@ -194,14 +204,30 @@ function setAuthMode(signup) {
 $('login-mode').addEventListener('click', () => setAuthMode(false));
 $('signup-mode').addEventListener('click', () => setAuthMode(true));
 const entry = new URLSearchParams(location.search);
-if (entry.has('ref') || entry.get('mode') === 'signup') setAuthMode(true);
+setAuthMode(entry.has('ref') || entry.get('mode') === 'signup');
+$('show-password').addEventListener('change', event => {
+  const type = event.target.checked ? 'text' : 'password';
+  $('auth').elements.password.type = type;
+  $('auth').elements.confirmPassword.type = type;
+});
+$('verify-back').addEventListener('click', () => {
+  userId = undefined;
+  $('verify').hidden = true;
+  $('auth').hidden = false;
+  $('notice').textContent = '';
+  setAuthMode(false);
+  $('auth').elements.identifier.focus();
+});
 action($('auth'), 'submit', async () => {
   const fields = Object.fromEntries(new FormData($('auth')));
+  if (signingUp && fields.password !== fields.confirmPassword)
+    throw new Error('Your passwords do not match.');
+  delete fields.confirmPassword;
   const referral = new URLSearchParams(location.search).get('ref');
   if (signingUp && referral && /^[a-z0-9]{1,24}$/i.test(referral)) fields.referralCode = referral;
   const result = await api(signingUp ? '/auth/register' : '/auth/login', fields);
   if (result.token) return signIn(result);
-  openVerification(result.userId);
+  openVerification(result.userId, result.verification);
   $('notice').textContent = result.message;
 });
 action($('verify'), 'submit', async () => {

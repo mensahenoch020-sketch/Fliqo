@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Fliqo App · Gift card trading</title>
   <link rel="stylesheet" href="/palette.css">
-  <link rel="stylesheet" href="/app.css?v=catalog-2">
-  <script src="/app.js?v=catalog-2" defer></script>
+  <link rel="stylesheet" href="/app.css?v=signup-1">
+  <script src="/app.js?v=signup-1" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -69,16 +69,26 @@
         </div>
         <h2 id="auth-title">Welcome back</h2>
         <p id="account-gate" class="account-gate" hidden>Log in to view your balance and wallet activity.</p>
-        <label id="name-field" hidden>Full name<input name="fullName" autocomplete="name"></label>
-        <label>Phone number<input name="phone" type="tel" autocomplete="tel" placeholder="+234 801 234 5678" required></label>
+        <label id="login-field">Email or phone number<input name="identifier" autocomplete="username" autocapitalize="none" required></label>
+        <div id="signup-fields" hidden>
+          <label>Full name<input name="fullName" autocomplete="name" maxlength="100"></label>
+          <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254"></label>
+          <label>Phone number<input name="phone" type="tel" autocomplete="tel" placeholder="+234 801 234 5678"></label>
+        </div>
         <label>Password<input name="password" type="password" autocomplete="current-password" minlength="1" required></label>
+        <label id="confirm-password-field" hidden>Confirm password<input name="confirmPassword" type="password" autocomplete="new-password"></label>
+        <label class="show-password"><input id="show-password" type="checkbox"> Show password</label>
         <button id="auth-submit">Log in</button>
       </form>
       <form id="verify" hidden>
-        <h2>Verify your phone</h2>
-        <label>SMS code<input name="otp" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" required></label>
-        <button>Verify</button>
-        <button id="resend" type="button">Resend code</button>
+        <h2 id="verification-title">Verify your email</h2>
+        <p id="verification-help">Enter the six-digit code. It expires after 10 minutes.</p>
+        <label>Verification code<input name="otp" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+        <button>Verify and sign in</button>
+        <div class="verification-actions">
+          <button id="resend" type="button">Resend code</button>
+          <button id="verify-back" type="button">Back to log in</button>
+        </div>
       </form>
     </section>
     <section id="account" aria-label="Trading account" tabindex="-1" hidden>

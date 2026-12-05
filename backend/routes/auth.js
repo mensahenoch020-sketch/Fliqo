@@ -1,4 +1,4 @@
-const { randomInt } = require('node:crypto');
+const { createHmac, randomInt } = require('node:crypto');
 const mongoose = require('mongoose');
 const Transaction = require('../models/Transaction');
 const express = require('express');
@@ -6,6 +6,18 @@ const router = express.Router();
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
+const { emailConfigured, sendVerificationEmail } = require('../services/verification-email');
+
+function normalizeEmail(value) {
+  if (typeof value !== 'string') return null;
+  const email = value.trim().toLowerCase();
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
+
+function otpDigest(userId, code) {
+  return 'hmac:' + createHmac('sha256', process.env.JWT_SECRET)
+    .update(String(userId) + ':' + code).digest('hex');
+}
 
 function normalizePhone(value) {
   if (typeof value !== 'string') return null;
@@ -40,12 +52,16 @@ router.post('/register', async (req, res) => {
   try {
     const { fullName, password, referralCode } = req.body;
     const phone = normalizePhone(req.body.phone);
-    if (typeof fullName !== 'string' || !fullName.trim() || !phone || typeof password !== 'string')
-      return res.status(400).json({ success: false, message: 'All fields required.' });
-    if (password.length < 8)
-      return res.status(400).json({ success: false, message: 'Password must be at least 8 characters.' });
-    if (await User.exists({ phone: { $in: phoneVariants(phone, req.body.phone) } }))
-      return res.status(409).json({ success: false, message: 'Phone number already registered.' });
+    const email = normalizeEmail(req.body.email);
+    if (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 100 ||
+        !phone || !email || typeof password !== 'string')
+      return res.status(400).json({ success: false, message: 'Enter your name, email, phone number and password.' });
+    if (password.length < 8 || Buffer.byteLength(password) > 72)
+      return res.status(400).json({ success: false, message: 'Choose a password with at least 8 characters and no more than 72 bytes.' });
+    if (!emailConfigured())
+      return res.status(503).json({ success: false, message: 'Signup email delivery is temporarily unavailable.' });
+    if (await User.exists({ $or: [{ phone: { $in: phoneVariants(phone, req.body.phone) } }, { signupEmail: email }] }))
+      return res.status(409).json({ success: false, message: 'That phone or email is already registered. Log in to continue.' });
 
     let referredBy = null;
     if (typeof referralCode === 'string' && referralCode) {
@@ -53,15 +69,20 @@ router.post('/register', async (req, res) => {
       if (ref) referredBy = ref._id;
     }
 
-    const otp = randomInt(100000, 1000000).toString();
-    const otpExpires = new Date(Date.now() + 10 * 60 * 1000);
-    const user = await User.create({ fullName, phone, password, otp, otpExpires, isVerified: false, referredBy });
-    const sent = await sendOTP(phone, otp);
+    const code = randomInt(100000, 1000000).toString();
+    const id = new mongoose.Types.ObjectId();
+    const user = await User.create({
+      _id: id, fullName, phone, email, signupEmail: email, password, referredBy,
+      otp: otpDigest(id, code), otpExpires: new Date(Date.now() + 600000), otpSentAt: new Date(), otpAttempts: 0
+    });
+    const sent = await sendVerificationEmail(email, code);
     res.status(201).json({
-      success: true, userId: user._id,
-      message: sent ? 'Account created. Check your phone for OTP.' : 'Account created. SMS delivery failed. Use Resend code to retry.'
+      success: true, userId: user._id, verification: 'email',
+      message: sent ? 'Check your email for a six-digit code.' : 'Account created. Email delivery failed. Use Resend code to retry.'
     });
   } catch (e) {
+    if (e.code === 11000)
+      return res.status(409).json({ success: false, message: 'That phone or email is already registered. Log in to continue.' });
     console.error(e);
     res.status(500).json({ success: false, message: 'Server error.' });
   }
@@ -74,14 +95,24 @@ router.post('/verify-otp', async (req, res) => {
     if (!mongoose.isObjectIdOrHexString(userId) || typeof otp !== 'string' || !/^\d{6}$/.test(otp))
       return res.status(400).json({ success: false, message: 'Enter a valid six-digit code.' });
 
+    const pending = {
+      _id: userId, isVerified: false, isActive: true,
+      otpExpires: { $gt: new Date() },
+      $or: [{ otpAttempts: { $lt: 5 } }, { otpAttempts: { $exists: false } }]
+    };
+    const match = [{ otp: otpDigest(userId, otp) }, { signupEmail: { $exists: false }, otp }];
     const user = await mongoose.connection.transaction(async session => {
       const verified = await User.findOneAndUpdate({
-        _id: userId, isVerified: false, isActive: true, otp, otpExpires: { $gt: new Date() }
+        ...pending, $and: [{ $or: match }]
       }, {
-        $set: { isVerified: true }, $unset: { otp: 1, otpExpires: 1 }
+        $set: { isVerified: true }, $unset: { otp: 1, otpExpires: 1, otpSentAt: 1, otpAttempts: 1 }
       }, { new: true, session });
 
-      if (verified?.referredBy) {
+      if (!verified) {
+        await User.updateOne({ ...pending, $nor: match }, { $inc: { otpAttempts: 1 } }, { session });
+        return null;
+      }
+      if (verified.referredBy) {
         const referrer = await User.findByIdAndUpdate(verified.referredBy, {
           $inc: { referralEarnings: 500, walletBalance: 500, referralCount: 1 }
         }, { new: true, session });
@@ -96,7 +127,7 @@ router.post('/verify-otp', async (req, res) => {
       return verified;
     });
 
-    if (!user) return res.status(400).json({ success: false, message: 'Code invalid or expired.' });
+    if (!user) return res.status(400).json({ success: false, message: 'Code invalid or expired. Request a new code if needed.' });
     res.json({ success: true, token: signToken(user._id), user });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Server error.' });
@@ -107,14 +138,21 @@ router.post('/verify-otp', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const { password } = req.body;
-    const phone = normalizePhone(req.body.phone);
-    if (!phone || typeof password !== 'string') return res.status(400).json({ success: false, message: 'Phone and password required.' });
-    const user = await User.findOne({ phone: { $in: phoneVariants(phone, req.body.phone) } }).select('+password');
+    const identifier = req.body.identifier ?? req.body.phone;
+    const email = normalizeEmail(identifier);
+    const phone = normalizePhone(identifier);
+    if ((!email && !phone) || typeof password !== 'string')
+      return res.status(400).json({ success: false, message: 'Enter your email or phone number and password.' });
+    const user = await User.findOne(email
+      ? { signupEmail: email }
+      : { phone: { $in: phoneVariants(phone, identifier) } }).select('+password +signupEmail');
     if (!user || !(await user.comparePassword(password)))
-      return res.status(401).json({ success: false, message: 'Invalid phone or password.' });
+      return res.status(401).json({ success: false, message: 'Invalid login or password.' });
     if (!user.isActive) return res.status(403).json({ success: false, message: 'Account inactive.' });
     if (!user.isVerified) {
-      return res.json({ success: true, userId: user._id, message: 'Verify your phone. Use Resend code if needed.' });
+      const verification = user.signupEmail ? 'email' : 'sms';
+      return res.json({ success: true, userId: user._id, verification,
+        message: 'Enter your verification code or use Resend code.' });
     }
     user.lastLogin = new Date();
     await user.save();
@@ -130,15 +168,23 @@ router.post('/resend-otp', async (req, res) => {
     const { userId } = req.body;
     if (!mongoose.isObjectIdOrHexString(userId))
       return res.status(400).json({ success: false, message: 'Invalid verification request.' });
-    const user = await User.findOne({ _id: userId, isVerified: false, isActive: true });
-    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
-    const otp = randomInt(100000, 1000000).toString();
-    user.otp = otp;
-    user.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
-    await user.save();
-    if (!await sendOTP(normalizePhone(user.phone), otp)) {
-      return res.status(503).json({ success: false, message: 'SMS delivery failed. Please try again.' });
-    }
+    const target = { _id: userId, isVerified: false, isActive: true };
+    const user = await User.findOne(target).select('+signupEmail');
+    if (!user) return res.status(404).json({ success: false, message: 'Verification request not found.' });
+    if (user.signupEmail && !emailConfigured())
+      return res.status(503).json({ success: false, message: 'Signup email delivery is temporarily unavailable.' });
+    const now = new Date();
+    const code = randomInt(100000, 1000000).toString();
+    const result = await User.updateOne({
+      ...target, $or: [{ otpSentAt: { $exists: false } }, { otpSentAt: { $lte: new Date(now - 60000) } }]
+    }, { $set: { otp: otpDigest(userId, code), otpSentAt: now, otpAttempts: 0, otpExpires: new Date(+now + 600000) } });
+    if (!result.modifiedCount)
+      return res.status(429).json({ success: false, message: 'Wait one minute before requesting another code.' });
+    const sent = user.signupEmail
+      ? await sendVerificationEmail(user.signupEmail, code)
+      : await sendOTP(normalizePhone(user.phone), code);
+    if (!sent)
+      return res.status(503).json({ success: false, message: 'Code delivery failed. Please try again in one minute.' });
     res.json({ success: true, message: 'OTP resent.' });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Server error.' });
