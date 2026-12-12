@@ -87,6 +87,8 @@ function showGuest() {
   $('support-inbox').replaceChildren();
   document.body.classList.remove('signed-in');
   $('review-queue').replaceChildren();
+  $('coin-orders').replaceChildren();
+  $('coin-review').replaceChildren();
   $('profile-form').reset();
   $('change-password').reset();
   $('trade-pin-form').reset();
@@ -501,7 +503,7 @@ function renderMarket() {
       title.textContent = label;
       const value = document.createElement('strong');
       value.textContent = rate > 0 ? money.format(rate) + '/' + currencies[region] : card.estimates?.[region]?.[format]
-        ? money.format(card.estimates[region][format]) + '/' + currencies[region] + ' estimate at 25 ' + currencies[region]
+        ? money.format(card.estimates[region][format].rate) + '/' + currencies[region] + ' estimate at ' + card.estimates[region][format].amount + ' ' + currencies[region]
         : 'Rate unavailable';
       button.append(title, value);
       button.setAttribute('aria-label', name.textContent + ' ' + label + ', ' + value.textContent);
@@ -509,6 +511,7 @@ function renderMarket() {
         if (rate > 0) return selectCard(card.cardType, region, format);
         calculator.cardType.value = card.cardType;
         calculator.format.value = format;
+        calculator.amount.value = card.estimates?.[region]?.[format]?.amount || 25;
         updateCalculatorRegions(region);
         navigate('calculator');
         calculator.amount.focus();
@@ -955,6 +958,8 @@ function showScreen() {
 
 async function refreshScreen(route) {
   try {
+    if(route==='crypto') await cryptoPage();
+    if(route==='admin' && admin) await showOrders(true);
     if (route === 'notifications') await refreshNotifications();
     if (route === 'help') await refreshTickets();
     if (route === 'admin' && admin) await Promise.all([refreshReviews(), refreshInbox(), refreshRatePreview()]);

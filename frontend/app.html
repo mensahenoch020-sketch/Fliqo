@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/palette.css">
   <link rel="stylesheet" href="/app.css?v=account-1">
   <script src="/app.js?v=account-1" defer></script>
-</head>
+<script defer src="/coins.js"></script></head>
 <body>
   <header class="site-header">
     <a class="brand" href="/" aria-label="Fliqo home"><img src="/assets/fliqo-mark.svg" width="34" height="34" alt=""> fliqo<span class="brand-dot">.</span></a>
@@ -163,13 +163,14 @@
       <article class="history" data-panel="activity" hidden><h2 data-icon="card">Trade history</h2><ul id="trades"></ul></article>
       <article class="history" data-panel="activity" hidden><h2 data-icon="activity">Wallet activity</h2><ul id="transactions"></ul></article>
       <article data-panel="crypto" hidden>
-        <h2>Crypto converter</h2>
+        <h2>Sell crypto</h2><p id="coin-prices"></p>
+<form id="coin-sale"><label>Network<select name="symbol"><option value="BTC">BTC · Bitcoin</option><option value="ETH">ETH · Ethereum</option><option value="USDT">USDT · TRON TRC20</option></select></label><label>Amount in coins<input name="amount" type="number" step="any" required min="0.00000001"></label><p>Each quote assigns a slightly smaller, unique amount to identify your payment. Send the exact amount shown. Admin review is required for naira wallet credit. Bank withdrawals are unavailable.</p><button>Get 15-minute quote</button></form><h3>Your deposits</h3><div id="coin-orders"></div><h3>Convert</h3>
         <form id="crypto-convert">
           <label>Amount<input name="amount" type="number" min="0.00000001" step="any" required></label>
           <label>From<select name="from"><option>BTC</option><option>ETH</option><option>USDT</option></select></label>
           <label>To<select name="to"><option>NGN</option><option>BTC</option><option>ETH</option><option>USDT</option></select></label>
           <button>Convert</button><output id="crypto-result" aria-live="polite"></output>
-        </form><p>Indicative market prices. Crypto deposits and sales are currently unavailable.</p>
+        </form><p>Indicative market prices. </p>
       </article>
       <article id="payouts" data-panel="banking" hidden>
         <h2 data-icon="bank">Bank accounts</h2>
@@ -205,7 +206,7 @@
         <form id="profile-form">
           <h2 id="settings-title">Profile</h2>
           <label>Full name<input name="fullName" autocomplete="name" maxlength="100" required></label>
-          <label>Avatar<select name="avatar"><option value="initial">My initial</option><option value="panda">🐼 Panda</option><option value="fox">🦊 Fox</option><option value="cat">🐱 Cat</option></select></label>
+          <fieldset class="avatar-grid"><legend>Choose an avatar</legend><label><input type="radio" name="avatar" value="initial"><span>Aa</span>Initial</label><label><input type="radio" name="avatar" value="panda"><span>🐼</span>Panda</label><label><input type="radio" name="avatar" value="fox"><span>🦊</span>Fox</label><label><input type="radio" name="avatar" value="cat"><span>🐱</span>Cat</label></fieldset>
           <label>Contact email<input name="email" type="email" autocomplete="email" maxlength="254"></label>
           <label>Phone number<input name="phone" readonly></label>
           <button>Save profile</button>
@@ -266,7 +267,7 @@
         <h2>Your support messages</h2>
         <div id="support-tickets"></div>
       </article>
-      <section id="operator" aria-labelledby="operator-title" data-panel="admin" hidden>
+      <article data-panel="admin" hidden><h2>Review crypto deposits</h2><div id="coin-review"></div></article><section id="operator" aria-labelledby="operator-title" data-panel="admin" hidden>
         <h2 id="operator-title">Admin console</h2>
         <section aria-labelledby="rate-preview-title">
           <h3 id="rate-preview-title">Payout preview</h3>
