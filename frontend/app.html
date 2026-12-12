@@ -8,13 +8,16 @@
   <link rel="stylesheet" href="/palette.css">
   <link rel="stylesheet" href="/app.css?v=account-1">
   <script src="/app.js?v=account-1" defer></script>
-<script defer src="/device.js"></script><script defer src="/coins.js"></script><link rel="stylesheet" href="/refresh.css"><script defer src="/welcome.js"></script></head>
+<script defer src="/device.js"></script><script defer src="/coins.js"></script><link rel="stylesheet" href="/refresh.css"><link rel="stylesheet" href="/entry.css"><script defer src="/welcome.js?v=2"></script></head>
 <body>
 <dialog id="welcome" aria-labelledby="welcome-title">
-<button id="skip" type="button">Skip</button>
-<div id="intro-art"><img alt="" width="170" height="220"></div>
-<p id="progress"></p><h1 id="welcome-title"></h1><p id="welcome-copy"></p>
-<button id="next-slide">Next</button><button id="returning">Log in</button></dialog>
+<div class="intro-head"><strong>fliqo<span>.</span></strong><button id="skip" type="button">Skip</button></div>
+<div id="intro-art" aria-hidden="true"><div class="art-stack"></div></div>
+<div class="intro-content">
+<div id="progress" aria-label="Welcome slides"></div>
+<div aria-live="polite"><h1 id="welcome-title" tabindex="-1" autofocus></h1><p id="welcome-copy"></p></div>
+<button id="next-slide">Continue</button>
+<p class="existing">Already have an account? <button id="returning">Log in</button></p></div></dialog>
   <header class="site-header">
     <a class="brand" href="/" aria-label="Fliqo home"><img src="/assets/fliqo-mark.svg" width="34" height="34" alt=""> fliqo<span class="brand-dot">.</span></a>
     <button class="icon-button wallet-menu" type="button" aria-label="Open menu" data-route="more" data-icon="grid"></button>
@@ -69,19 +72,18 @@
         <p>Sell gift cards and track every credit in your Fliqo wallet.</p></div>
       </div>
       <form id="auth">
-        <div class="auth-tabs" role="group" aria-label="Account access">
+        <h2 id="auth-title">Welcome back</h2><div class="auth-tabs" role="group" aria-label="Account access">
           <button type="button" id="login-mode" aria-pressed="true">Log in</button>
           <button type="button" id="signup-mode" aria-pressed="false">Sign up</button>
         </div>
-        <h2 id="auth-title">Welcome back</h2>
         <p id="account-gate" class="account-gate" hidden>Log in to view your balance and wallet activity.</p>
-        <label id="login-field">Email or phone number<input name="identifier" autocomplete="username" autocapitalize="none" required></label>
+        <label id="login-field">Email or phone number<input placeholder="you@example.com or 080…" name="identifier" autocomplete="username" autocapitalize="none" required></label>
         <div id="signup-fields" hidden>
           <label>Full name<input name="fullName" autocomplete="name" maxlength="100"></label>
           <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254"></label>
           <label>Phone number<input name="phone" type="tel" autocomplete="tel" placeholder="+234 801 234 5678"></label>
         </div>
-        <label>Password<input name="password" type="password" autocomplete="current-password" minlength="1" required></label>
+        <label>Password<input placeholder="Enter your password" name="password" type="password" autocomplete="current-password" minlength="1" required></label>
         <label id="confirm-password-field" hidden>Confirm password<input name="confirmPassword" type="password" autocomplete="new-password"></label>
         <label class="show-password"><input id="show-password" type="checkbox"> Show password</label>
         <button id="auth-submit">Log in</button><button id="device-login" type="button">Use a passkey</button>

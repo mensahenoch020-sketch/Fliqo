@@ -16,12 +16,4 @@ body[data-view=wallet] #settings-nav{display:grid}
 .wallet-actions,.wallet-recent{background:var(--surface);border-radius:22px;padding:1rem;margin-top:1rem}
 .wallet-actions a{font-size:.76rem;padding:0;background:transparent;box-shadow:none;border:none}
 .wallet-actions a .app-icon{background:var(--field);color:var(--ink)!important;border:0;box-shadow:none}
-#welcome{width:min(94vw,430px);padding:24px;border:0;border-radius:30px;background:var(--surface);color:var(--ink);text-align:center}
-#welcome::backdrop{background:var(--canvas)}
-#skip,#returning{background:transparent;box-shadow:none;color:var(--ink)}
-#skip{display:block;margin-left:auto}
-#intro-art{background:radial-gradient(circle,#ffdc77 0 34%,transparent 35%),linear-gradient(140deg,#e3ceff,#a75bdd);border-radius:28px;display:grid;place-items:center;height:min(36vh,310px)}
-#intro-art img{object-fit:contain;transform:rotate(-12deg);filter:drop-shadow(0 12px 10px #43176940);height:min(30vh,220px)}
-#welcome h1{font-size:1.8rem;letter-spacing:-.05em}
-#next-slide{width:100%;border-radius:99px}
 @media(max-width:760px){.signed-in .app-nav{position:fixed;inset:auto 4% calc(10px + env(safe-area-inset-bottom));width:92%;padding:5px;background:#111114;border:1px solid #333;border-radius:40px;box-shadow:0 6px 22px #0003;display:flex;transform:none}.signed-in .app-nav a{border-radius:40px;color:#ddd;background:transparent;box-shadow:none}.signed-in .app-nav a[aria-current=page]{background:white;color:#111}.signed-in .app-nav [data-route=sell] .app-icon{background:transparent;color:inherit;transform:none;width:20px;height:20px;padding:0;box-shadow:none;margin:0}.signed-in main{padding-bottom:8rem}}
