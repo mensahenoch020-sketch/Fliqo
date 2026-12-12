@@ -35,6 +35,7 @@ app.use('/api/', (req, res, next) => {
 
 app.use('/api/auth',      require('./routes/auth'));
 app.use('/api/trades',    require('./routes/trades'));
+app.use('/api/crypto',require('./routes/crypto'));
 app.use('/api/wallet',    require('./routes/wallet'));
 app.use('/api/rates',     require('./routes/rates'));
 app.use('/api/cards',     require('./routes/cards'));
