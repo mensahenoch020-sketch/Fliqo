@@ -97,6 +97,9 @@ function showGuest() {
   $('notifications').replaceChildren();
   $('read-notifications').disabled = true;
   updateNotificationBadge(0);
+  $('coin-orders').replaceChildren();
+  $('coin-review').replaceChildren();
+  $('coin-sale').reset();
   $('bank-form').reset();
   $('bank-accounts').replaceChildren();
   $('auth').hidden = false;
@@ -183,6 +186,7 @@ async function refreshNotifications() {
 
 function renderBalance() {
   $('balance').textContent = balanceHidden ? '••••••' : balanceText;
+  $('bank-balance').textContent = $('balance').textContent;
   $('balance-toggle').setAttribute('aria-pressed', String(balanceHidden));
   $('balance-toggle').setAttribute('aria-label', balanceHidden ? 'Show balance' : 'Hide balance');
   setIcon($('balance-toggle'), balanceHidden ? 'eye-off' : 'eye');
@@ -439,6 +443,20 @@ tradePicker.addEventListener('click', event => {
   }
 });
 
+$('withdraw-info').onclick = () => {
+  const panel = $('withdraw-details');
+  panel.hidden = !panel.hidden;
+  $('withdraw-info').setAttribute('aria-expanded', String(!panel.hidden));
+};
+const savedBrands = new Set((readPreference('localStorage','savedBrands') || '').split(',').filter(Boolean));
+let listing = '';
+const pickedRegions = new Map();
+$('listing').onclick = event => {
+  if (!event.target.matches('button')) return;
+  listing = event.target.value;
+  for (const b of $('listing').children) b.setAttribute('aria-pressed', String(b.value === listing));
+  renderMarket();
+};
 function renderMarket() {
   const query = $('card-search').value.trim().toLowerCase();
   const country = $('region-filter').value;
@@ -448,11 +466,15 @@ function renderMarket() {
     const entry = catalog.get(card.cardType);
     catalog.set(card.cardType, { ...card, ...entry });
   });
+  const available = (card, code) => ['physical','ecode'].some(f =>
+    unitRate(card,code,f) > 0 || card.estimates?.[code]?.[f]?.rate > 0);
   const matches = [...catalog.values()].filter(card =>
+    (listing !== 'star' || savedBrands.has(card.cardType)) &&
+    (listing !== 'priced' || (country ? available(card,country) : card.regions.some(code => available(card,code)))) &&
     (!country || card.regions.includes(country)) && (!category || card.category === category) &&
     (card.displayName.toLowerCase().includes(query) || card.cardType.toLowerCase().includes(query)));
 
-  $('market-status').textContent = matches.length || !catalog.size ? marketMessage : 'No cards match your filters.';
+  $('market-status').textContent = matches.length || !catalog.size ? marketMessage : listing === 'star' ? 'No saved matches. Tap a star to save a card on this device.' : 'No matches. Try a different country or category.';
   $('rates').replaceChildren(...matches.map(card => {
     const item = document.createElement('li');
     const tile = document.createElement('div');
@@ -460,8 +482,8 @@ function renderMarket() {
     tile.dataset.brand = card.cardType;
     const name = document.createElement('strong');
     name.textContent = card.displayName === 'Amazon US' ? 'Amazon' : card.displayName;
-    const region = country || card.regions.find(candidate =>
-      ['physical', 'ecode'].some(format => unitRate(card, candidate, format) > 0)) || card.regions[0];
+    const region = country || (listing !== "priced" && pickedRegions.get(card.cardType)) || card.regions.find(candidate =>
+      ['physical', 'ecode'].some(format => unitRate(card, candidate, format) > 0)) || card.regions.find(code => available(card, code)) || card.regions[0];
     const badge = document.createElement('small');
     badge.textContent = currencies[region] || '';
     tile.append(name, badge);
@@ -483,14 +505,27 @@ function renderMarket() {
     }
     const meta = document.createElement('p');
     meta.className = 'card-meta';
-    meta.textContent = country ? countryNames[region] : card.regions.map(code => countryNames[code] || code).join(' · ');
+    const star = document.createElement('button');
+    star.className = 'save-brand';
+    star.setAttribute('aria-label', 'Save ' + name.textContent);
+    const saved = savedBrands.has(card.cardType);
+    star.setAttribute('aria-pressed', String(saved));
+    star.textContent = saved ? '★' : '☆';
+    star.onclick = () => {
+      if (saved) savedBrands.delete(card.cardType);
+      else savedBrands.add(card.cardType);
+      writePreference('localStorage','savedBrands',[...savedBrands].join(','));
+      renderMarket();
+    };
+    meta.textContent = name.textContent;
+    meta.append(star);
     const regionPicker = document.createElement('select');
     regionPicker.setAttribute('aria-label', name.textContent + ' country');
     regionPicker.replaceChildren(...card.regions.map(code => new Option(countryNames[code] || code, code)));
     regionPicker.value = region;
-    regionPicker.hidden = Boolean(country);
+    regionPicker.disabled = Boolean(country);
     regionPicker.addEventListener('change', () => {
-      $('region-filter').value = regionPicker.value;
+      pickedRegions.set(card.cardType,regionPicker.value);
       renderMarket();
     });
     const formats = document.createElement('div');
@@ -504,9 +539,9 @@ function renderMarket() {
       const title = document.createElement('span');
       title.textContent = label;
       const value = document.createElement('strong');
-      value.textContent = rate > 0 ? money.format(rate) + '/' + currencies[region] : card.estimates?.[region]?.[format]
-        ? money.format(card.estimates[region][format].rate) + '/' + currencies[region] + ' estimate at ' + card.estimates[region][format].amount + ' ' + currencies[region]
-        : 'Rate unavailable';
+      value.textContent = rate > 0 ? money.format(rate) + '/' + currencies[region] + ' · Sell' : card.estimates?.[region]?.[format]
+        ? money.format(card.estimates[region][format].rate) + '/' + currencies[region] + ' est. at ' + card.estimates[region][format].amount + ' ' + currencies[region]
+        : 'Check amount →';
       button.append(title, value);
       button.setAttribute('aria-label', name.textContent + ' ' + label + ', ' + value.textContent);
       button.addEventListener('click', () => {
@@ -533,14 +568,14 @@ async function refreshMarket() {
   const regionFilter = $('region-filter');
   const previousRegion = regionFilter.value;
   const countryOptions = [...new Set(browseCards.flatMap(card => card.regions))];
-  regionFilter.replaceChildren(new Option('All countries', ''), ...countryOptions.map(region =>
+  regionFilter.replaceChildren(new Option('All regions', ''), ...countryOptions.map(region =>
     new Option(countryNames[region] || region, region)));
   if (countryOptions.includes(previousRegion)) regionFilter.value = previousRegion;
   rates = pricing.rates;
   marketMessage = rates.some(card => card.regions.some(region =>
     ['physical', 'ecode'].some(format => unitRate(card, region, format) > 0)))
     ? 'Choose a country to see its published rates.'
-    : 'Market estimates update automatically. A published payout is required to sell.';
+    : 'Estimates only. Selling opens when Fliqo publishes a payout.';
   const currentCard = trade.cardType.value;
   const tradableCatalog = new Map(browseCards.map(card => [card.cardType, card]));
   rates.forEach(card => tradableCatalog.set(card.cardType, card));
@@ -964,6 +999,7 @@ function showScreen() {
 
 async function refreshScreen(route) {
   try {
+    if(route==='banking') await refreshAccount();
     if(route==='crypto') await cryptoPage();
     if(route==='admin' && admin) await showOrders(true);
     if (route === 'notifications') await refreshNotifications();
