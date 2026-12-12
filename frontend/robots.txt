@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /api/
+Disallow: /app
+Sitemap: https://fliqo-production-23e3b3e9.up.railway.app/sitemap.xml

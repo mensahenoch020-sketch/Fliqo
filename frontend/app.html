@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/palette.css">
   <link rel="stylesheet" href="/app.css?v=account-1">
   <script src="/app.js?v=account-1" defer></script>
-<script defer src="/coins.js"></script></head>
+<script defer src="/device.js"></script><script defer src="/coins.js"></script></head>
 <body>
   <header class="site-header">
     <a class="brand" href="/" aria-label="Fliqo home"><img src="/assets/fliqo-mark.svg" width="34" height="34" alt=""> fliqo<span class="brand-dot">.</span></a>
@@ -79,7 +79,7 @@
         <label>Password<input name="password" type="password" autocomplete="current-password" minlength="1" required></label>
         <label id="confirm-password-field" hidden>Confirm password<input name="confirmPassword" type="password" autocomplete="new-password"></label>
         <label class="show-password"><input id="show-password" type="checkbox"> Show password</label>
-        <button id="auth-submit">Log in</button>
+        <button id="auth-submit">Log in</button><button id="device-login" type="button">Use a passkey</button>
       </form>
       <form id="verify" hidden>
         <h2 id="verification-title">Verify your email</h2>
@@ -215,7 +215,7 @@
       <article data-panel="security" hidden>
         <h2>Account security</h2>
         <p id="phone-status"></p>
-        <form id="trade-pin-form">
+        <form id="device-form"><h3>Face, fingerprint or device PIN</h3><p>Add a passkey to sign in with your device.</p><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><button>Add passkey</button></form><form id="trade-pin-form">
           <h3>Trade PIN</h3><p>Require a six-digit PIN when submitting a gift card.</p>
           <label>Current password<input type="password" name="password" autocomplete="current-password" required></label>
           <label>New PIN<input type="password" name="pin" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>

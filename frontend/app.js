@@ -91,6 +91,7 @@ function showGuest() {
   $('coin-review').replaceChildren();
   $('profile-form').reset();
   $('change-password').reset();
+  $('device-form').reset();
   $('trade-pin-form').reset();
   notificationsAsOf = undefined;
   $('notifications').replaceChildren();
@@ -251,6 +252,7 @@ function setAuthMode(signup) {
   $('auth').elements.password.autocomplete = signup ? 'new-password' : 'current-password';
   $('auth').elements.password.minLength = signup ? 8 : 1;
   $('auth-title').textContent = signup ? 'Create your account' : 'Welcome back';
+  $('device-login').hidden=signup||!window.PublicKeyCredential;
   $('auth-submit').textContent = signup ? 'Create account' : 'Log in';
   $('login-mode').setAttribute('aria-pressed', String(!signup));
   $('signup-mode').setAttribute('aria-pressed', String(signup));

@@ -33,6 +33,8 @@ app.use('/api/', (req, res, next) => {
   next();
 });
 
+app.use('/api/passkeys',authLimiter,require('./routes/passkeys'));
+app.get('/device.js',(req,res)=>res.sendFile(path.join(__dirname,'node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js')));
 app.use('/api/auth',      require('./routes/auth'));
 app.use('/api/trades',    require('./routes/trades'));
 app.use('/api/crypto',require('./routes/crypto'));
@@ -53,6 +55,7 @@ const frontend = path.join(__dirname, '../frontend');
 app.get('/app', (req, res) => res.sendFile('app.html', { root: frontend }));
 app.use(express.static(frontend));
 
+app.use((req,res,next)=>req.method==='GET'&&!req.path.startsWith('/api/')&&req.accepts('html')?res.status(404).sendFile('404.html',{root:frontend}):next());
 app.use((req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
 app.use((err, req, res, next) => {
   if (err.name === 'MulterError') return res.status(400).json({ message: 'Upload one card photo of up to 5 MB and check the form fields.' });

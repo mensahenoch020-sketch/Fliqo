@@ -56,3 +56,16 @@ async function cryptoPage(){
  const {prices,asOf}=await api('/rates/crypto');
  $('coin-prices').textContent=['BTC','ETH','USDT'].map(symbol=>symbol+'  '+money.format(prices[symbol])).join(' · ')+' per coin. Luno bids at '+new Date(asOf).toLocaleTimeString();
 }
+action($('device-form'),'submit',async()=>{
+ const form=$('device-form');
+ const {ticket,options}=await api('/passkeys/register',{password:form.elements.password.value},true);
+ form.reset();
+ const response=await SimpleWebAuthnBrowser.startRegistration({optionsJSON:options});
+ await api('/passkeys/register/verify',{ticket,response},true);
+ $('notice').textContent='Passkey saved.';
+});
+action($('device-login'),'click',async()=>{
+ const {ticket,options}=await api('/passkeys/login',{});
+ const response=await SimpleWebAuthnBrowser.startAuthentication({optionsJSON:options});
+ await signIn(await api('/passkeys/login/verify',{ticket,response}));
+});
