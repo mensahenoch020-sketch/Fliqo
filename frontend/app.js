@@ -556,9 +556,13 @@ async function refreshMarket() {
 }
 
 function setAvatar(user) {
-  const face = { panda: '🐼', fox: '🦊', cat: '🐱' }[user.avatar] || (user.fullName || 'F').trim().charAt(0).toUpperCase();
-  $('profile-initial').textContent = face;
-  $('settings-nav').textContent = face;
+  $('greeting').textContent = 'Hello ' + user.fullName.trim().split(/\s+/)[0] + '!';
+  for(const id of ['profile-initial','settings-nav']){
+    const photo = new Image();
+    photo.src = '/assets/portraits/' + (user.avatar || 'initial') + '.png';
+    photo.alt = '';
+    $(id).replaceChildren(photo);
+  }
 }
 
 async function refreshSettings(verifiedProfile) {
@@ -916,7 +920,7 @@ const navLinks = [...document.querySelectorAll('.app-nav [data-route]')];
 const titles = {
   wallet: 'Wallet', sell: 'Sell a card', activity: 'Activity', settings: 'Settings',
   notifications: 'Notifications', rewards: 'Rewards', help: 'Support', admin: 'Admin',
-  crypto: 'Crypto', banking: 'Withdraw to bank', more: 'Menu', profile: 'Profile', security: 'Security',
+  crypto: 'Crypto', banking: 'Withdraw to bank', more: 'More tools', profile: 'Profile', security: 'Security',
   identity: 'Identity verification', display: 'Display & accessibility'
 };
 
@@ -925,7 +929,7 @@ function updateNavigation() {
   for (const id of ['sell-nav', 'activity-nav', 'more-nav', 'settings-nav', 'notification-nav', 'logout']) {
     $(id).hidden = !authenticated;
   }
-  $('notification-nav').hidden = !authenticated || !$('notification-shortcut').checked;
+  $('notification-nav').hidden = !authenticated;
   $('admin-nav').hidden = !authenticated || !admin;
   document.body.classList.toggle('signed-in', authenticated);
 }
@@ -945,7 +949,7 @@ function showScreen() {
   panels.forEach(panel => { panel.hidden = panel.dataset.panel !== route; });
   if (accountScreen) $('view-title').textContent = titles[route];
   document.body.dataset.view = route;
-  const active = !token && requested === 'wallet' ? 'wallet' : ['banking', 'more', 'profile', 'security', 'identity', 'display', 'notifications', 'rewards', 'help', 'admin'].includes(route) ? 'settings' : route;
+  const active = ['help','admin','rewards'].includes(route) ? 'more' : ['calculator','banking','crypto'].includes(route) ? 'wallet' : route;
   navLinks.forEach(link => {
     if (link.dataset.route === active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -1082,7 +1086,7 @@ $('read-notifications').addEventListener('click', async () => {
   }
 });
 setInterval(() => {
-  if (!document.hidden && authenticated && ($('notification-shortcut').checked || location.hash === '#notifications'))
+  if (!document.hidden && authenticated)
     void refreshNotifications();
 }, 90000);
 
@@ -1091,12 +1095,6 @@ $('request-deletion').addEventListener('click', () => {
   $('support-form').elements.subject.value = 'Account deletion request';
   $('support-form').elements.message.focus();
 });
-$('notification-shortcut').checked = readPreference('localStorage', 'fliqo-notification-shortcut') !== 'off';
-$('notification-shortcut').addEventListener('change', event => {
-  writePreference('localStorage', 'fliqo-notification-shortcut', event.target.checked ? 'on' : 'off');
-  updateNavigation();
-});
-
 action($('copy-referral'), 'click', async () => {
   await navigator.clipboard.writeText($('referral-link').value);
   $('notice').textContent = 'Referral link copied.';

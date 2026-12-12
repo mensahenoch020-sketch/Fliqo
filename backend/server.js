@@ -63,11 +63,20 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ success: false, message: err.status && err.status < 500 ? err.message : 'Server error.' });
 });
 
+let checkedEgress = false;
 async function connectDatabase() {
   try {
     await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
     console.log('Fliqo database connected');
   } catch (error) {
+    if (process.env.RAILWAY_ENVIRONMENT_ID && !checkedEgress) {
+      checkedEgress = true;
+      try {
+        const response = await fetch('https://api.ipify.org', {signal: AbortSignal.timeout(4000)});
+        const ip = (await response.text()).trim();
+        if (require('node:net').isIPv4(ip)) console.log('Railway outbound IPv4 for Atlas', ip);
+      } catch { console.warn('Outbound address lookup unavailable'); }
+    }
     const servers = [...(error.reason?.servers?.values() || [])];
     const codes = new Set(servers.map(({ error: serverError }) =>
       serverError?.cause?.code || serverError?.code || serverError?.name).filter(Boolean));
