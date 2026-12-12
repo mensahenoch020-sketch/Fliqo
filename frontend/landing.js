@@ -1,7 +1,7 @@
 const appRoutes = new Set([
   '#guest', '#wallet', '#market', '#calculator', '#sell', '#activity', '#more',
   '#settings', '#profile', '#security', '#identity', '#display', '#notifications',
-  '#rewards', '#help', '#admin', '#banking'
+  '#crypto', '#rewards', '#help', '#admin', '#banking'
 ]);
 
 const params = new URLSearchParams(location.search);
@@ -13,6 +13,8 @@ if (appRoutes.has(location.hash) || params.has('ref')) {
   motion.addEventListener('click', () => {
     const paused = motion.getAttribute('aria-pressed') !== 'true';
     motion.setAttribute('aria-pressed', String(paused));
+    document.querySelector('.ribbon').classList.toggle('paused',paused);
+    motion.textContent=paused?'Resume animation':'Pause animation';
     motion.parentElement.classList.toggle('motion-paused', paused);
   });
 }

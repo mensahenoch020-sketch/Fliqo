@@ -263,3 +263,4 @@ footer { margin-top: 2.7rem; border-top: 1px solid var(--line); }
 .motion-control[aria-pressed=true] { color: #173726; background: var(--hero-light); }
 .motion-paused::after, .motion-paused img { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .motion-control { display: none; } }
+.ribbon{overflow:hidden;margin:2rem auto;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}.ribbon div{display:flex;width:max-content;animation:march 34s linear infinite}.ribbon img{object-fit:contain;margin-inline:1.5rem}.ribbon.paused div,.ribbon:hover div{animation-play-state:paused}@keyframes march{to{transform:translateX(-50%)}}@media(prefers-reduced-motion:reduce){.ribbon div{animation:none}}

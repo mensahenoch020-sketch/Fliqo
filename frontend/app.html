@@ -8,8 +8,13 @@
   <link rel="stylesheet" href="/palette.css">
   <link rel="stylesheet" href="/app.css?v=account-1">
   <script src="/app.js?v=account-1" defer></script>
-</head>
+<script defer src="/device.js"></script><script defer src="/coins.js"></script><link rel="stylesheet" href="/refresh.css"><script defer src="/welcome.js"></script></head>
 <body>
+<dialog id="welcome" aria-labelledby="welcome-title">
+<button id="skip" type="button">Skip</button>
+<div id="intro-art"><img alt="" width="170" height="220"></div>
+<p id="progress"></p><h1 id="welcome-title"></h1><p id="welcome-copy"></p>
+<button id="next-slide">Next</button><button id="returning">Log in</button></dialog>
   <header class="site-header">
     <a class="brand" href="/" aria-label="Fliqo home"><img src="/assets/fliqo-mark.svg" width="34" height="34" alt=""> fliqo<span class="brand-dot">.</span></a>
     <button class="icon-button wallet-menu" type="button" aria-label="Open menu" data-route="more" data-icon="grid"></button>
@@ -21,11 +26,11 @@
     </div>
   </header>
   <nav class="app-nav" aria-label="Main navigation" hidden>
-    <a href="#wallet" id="wallet-nav" data-route="wallet" data-icon="wallet">Wallet</a>
+    <a href="#wallet" id="wallet-nav" data-route="wallet" data-icon="wallet">Home</a>
     <a href="#market" data-route="market" data-icon="grid">Market</a>
     <a href="#sell" id="sell-nav" data-route="sell" data-icon="plus" hidden>Sell</a>
     <a href="#activity" id="activity-nav" data-route="activity" data-icon="activity" hidden>Activity</a>
-    <a href="#more" id="more-nav" data-route="settings" data-icon="settings" hidden>Settings</a>
+    <a href="#more" id="more-nav" data-route="more" data-icon="more" hidden>More</a>
   </nav>
   <main>
     <noscript><p class="browser-note">Open Fliqo in Safari or Chrome with JavaScript enabled to sign in and view your wallet.</p></noscript>
@@ -79,7 +84,7 @@
         <label>Password<input name="password" type="password" autocomplete="current-password" minlength="1" required></label>
         <label id="confirm-password-field" hidden>Confirm password<input name="confirmPassword" type="password" autocomplete="new-password"></label>
         <label class="show-password"><input id="show-password" type="checkbox"> Show password</label>
-        <button id="auth-submit">Log in</button>
+        <button id="auth-submit">Log in</button><button id="device-login" type="button">Use a passkey</button>
       </form>
       <form id="verify" hidden>
         <h2 id="verification-title">Verify your email</h2>
@@ -97,17 +102,17 @@
         <h1 id="view-title">Wallet</h1>
       </div>
       <section class="settings-menu" data-panel="more" hidden>
-        <a href="#settings" data-route="settings" data-icon="settings">Settings</a>
-        <a href="#calculator" data-route="calculator" data-icon="calculator">Rate calculator</a>
+
+
         <a href="#banking" data-route="banking" data-icon="bank">Bank accounts</a>
         <a href="#rewards" data-route="rewards" data-icon="gift">Referral rewards</a>
-        <a href="#notifications" data-route="notifications" data-icon="bell">Notifications</a>
+
         <a href="#help" data-route="help" data-icon="help">Support</a>
         <a href="#admin" id="admin-nav" data-route="admin" data-icon="shield" hidden>Admin console</a>
         <button id="logout" type="button" data-icon="logout" hidden>Log out</button>
       </section>
       <div class="wallet-home" data-panel="wallet">
-        <article class="wallet">
+        <h1 id="greeting">Hello!</h1><article class="wallet"><strong class="card-name">Fliqo &nbsp; •••• &nbsp; NGN</strong>
           <div class="wallet-pocket">
             <h2>Available balance</h2>
             <p id="balance">Loading…</p>
@@ -120,12 +125,11 @@
         <section class="wallet-actions" aria-labelledby="wallet-actions-title">
           <h2 id="wallet-actions-title">Quick actions</h2>
           <div>
-            <a href="#sell" data-route="sell" data-icon="card">Sell card</a>
-            <a href="#banking" data-route="banking" data-icon="bank">Withdraw</a>
-            <a href="#crypto" data-route="crypto" data-icon="wallet">Crypto</a>
-            <a href="#rewards" data-route="rewards" data-icon="gift">Rewards</a>
-            <a href="#help" data-route="help" data-icon="help">Support</a>
-          </div>
+<a href="#calculator" data-route="calculator" data-icon="calculator">Rates</a>
+<a href="#banking" data-route="banking" data-icon="bank">Withdraw</a>
+<a href="#crypto" data-route="crypto" data-icon="wallet">Crypto</a>
+<a href="#rewards" data-route="rewards" data-icon="gift">Rewards</a>
+</div>
         </section>
         <section class="wallet-recent" aria-labelledby="wallet-recent-title">
           <div class="wallet-section-title">
@@ -163,13 +167,14 @@
       <article class="history" data-panel="activity" hidden><h2 data-icon="card">Trade history</h2><ul id="trades"></ul></article>
       <article class="history" data-panel="activity" hidden><h2 data-icon="activity">Wallet activity</h2><ul id="transactions"></ul></article>
       <article data-panel="crypto" hidden>
-        <h2>Crypto converter</h2>
+        <h2>Sell crypto</h2><p id="coin-prices"></p>
+<form id="coin-sale"><label>Network<select name="symbol"><option value="BTC">BTC · Bitcoin</option><option value="ETH">ETH · Ethereum</option><option value="USDT">USDT · TRON TRC20</option></select></label><label>Amount in coins<input name="amount" type="number" step="any" required min="0.00000001"></label><p>Each quote assigns a slightly smaller, unique amount to identify your payment. Send the exact amount shown. Admin review is required for naira wallet credit. Bank withdrawals are unavailable.</p><button>Get 15-minute quote</button></form><h3>Your deposits</h3><div id="coin-orders"></div><h3>Convert</h3>
         <form id="crypto-convert">
           <label>Amount<input name="amount" type="number" min="0.00000001" step="any" required></label>
           <label>From<select name="from"><option>BTC</option><option>ETH</option><option>USDT</option></select></label>
           <label>To<select name="to"><option>NGN</option><option>BTC</option><option>ETH</option><option>USDT</option></select></label>
           <button>Convert</button><output id="crypto-result" aria-live="polite"></output>
-        </form><p>Indicative market prices. Crypto deposits and sales are currently unavailable.</p>
+        </form><p>Indicative market prices. </p>
       </article>
       <article id="payouts" data-panel="banking" hidden>
         <h2 data-icon="bank">Bank accounts</h2>
@@ -191,13 +196,13 @@
         </div>
         <div class="settings-menu">
           <a href="#profile" data-route="profile" data-icon="person">Profile</a>
-          <a href="#notifications" data-route="notifications" data-icon="bell">Notifications</a>
+
           <a href="#security" data-route="security" data-icon="lock">Security</a>
           <a href="#identity" data-route="identity" data-icon="shield">Identity verification</a>
           <a href="#display" data-route="display" data-icon="sun">Display &amp; accessibility</a>
-          <a href="#help" data-route="help" data-icon="help">Contact support</a>
+
           <button type="button" id="request-deletion" data-icon="trash">Request account deletion</button>
-          <a href="#more" data-route="more" data-icon="more">More tools</a>
+
           <button type="button" id="settings-logout" data-icon="logout">Log out</button>
         </div>
       </section>
@@ -205,7 +210,7 @@
         <form id="profile-form">
           <h2 id="settings-title">Profile</h2>
           <label>Full name<input name="fullName" autocomplete="name" maxlength="100" required></label>
-          <label>Avatar<select name="avatar"><option value="initial">My initial</option><option value="panda">🐼 Panda</option><option value="fox">🦊 Fox</option><option value="cat">🐱 Cat</option></select></label>
+          <fieldset class="avatar-grid"><legend>Profile picture</legend><label><input type="radio" name="avatar" value="initial"><img src="/assets/portraits/initial.png" alt="Portrait 1"></label><label><input type="radio" name="avatar" value="panda"><img src="/assets/portraits/panda.png" alt="Portrait 2"></label><label><input type="radio" name="avatar" value="fox"><img src="/assets/portraits/fox.png" alt="Portrait 3"></label><label><input type="radio" name="avatar" value="cat"><img src="/assets/portraits/cat.png" alt="Portrait 4"></label><label><input type="radio" name="avatar" value="joy"><img src="/assets/portraits/joy.png" alt="Portrait 5"></label><label><input type="radio" name="avatar" value="toni"><img src="/assets/portraits/toni.png" alt="Portrait 6"></label></fieldset><small>Notionists by Zoish, via DiceBear · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
           <label>Contact email<input name="email" type="email" autocomplete="email" maxlength="254"></label>
           <label>Phone number<input name="phone" readonly></label>
           <button>Save profile</button>
@@ -214,7 +219,7 @@
       <article data-panel="security" hidden>
         <h2>Account security</h2>
         <p id="phone-status"></p>
-        <form id="trade-pin-form">
+        <form id="device-form"><h3>Face, fingerprint or device PIN</h3><p>Add a passkey to sign in with your device.</p><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><button>Add passkey</button></form><form id="trade-pin-form">
           <h3>Trade PIN</h3><p>Require a six-digit PIN when submitting a gift card.</p>
           <label>Current password<input type="password" name="password" autocomplete="current-password" required></label>
           <label>New PIN<input type="password" name="pin" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
@@ -241,7 +246,7 @@
       </article>
       <article data-panel="notifications" hidden>
         <h2>Notifications</h2>
-        <label class="notification-setting"><input type="checkbox" id="notification-shortcut" checked> Show notifications shortcut on Wallet</label>
+
         <div class="notification-actions">
           <button id="refresh-notifications" type="button">Refresh</button>
           <button id="read-notifications" type="button" disabled>Mark all as read</button>
@@ -266,7 +271,7 @@
         <h2>Your support messages</h2>
         <div id="support-tickets"></div>
       </article>
-      <section id="operator" aria-labelledby="operator-title" data-panel="admin" hidden>
+      <article data-panel="admin" hidden><h2>Review crypto deposits</h2><div id="coin-review"></div></article><section id="operator" aria-labelledby="operator-title" data-panel="admin" hidden>
         <h2 id="operator-title">Admin console</h2>
         <section aria-labelledby="rate-preview-title">
           <h3 id="rate-preview-title">Payout preview</h3>

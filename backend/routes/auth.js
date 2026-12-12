@@ -244,7 +244,7 @@ router.post('/password', protect, async (req, res, next) => {
 
 router.patch('/me', protect, async (req, res) => {
   const { fullName, email, avatar } = req.body;
-  if (avatar !== undefined && !['initial', 'panda', 'fox', 'cat'].includes(avatar))
+  if (avatar !== undefined && !['initial', 'panda', 'fox', 'cat', 'joy', 'toni'].includes(avatar))
     return res.status(400).json({ message: 'Choose an available avatar.' });
   if (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 100 ||
       typeof email !== 'string' || email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {

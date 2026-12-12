@@ -33,8 +33,11 @@ app.use('/api/', (req, res, next) => {
   next();
 });
 
+app.use('/api/passkeys',authLimiter,require('./routes/passkeys'));
+app.get('/device.js',(req,res)=>res.sendFile(path.join(__dirname,'node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js')));
 app.use('/api/auth',      require('./routes/auth'));
 app.use('/api/trades',    require('./routes/trades'));
+app.use('/api/crypto',require('./routes/crypto'));
 app.use('/api/wallet',    require('./routes/wallet'));
 app.use('/api/rates',     require('./routes/rates'));
 app.use('/api/cards',     require('./routes/cards'));
@@ -52,6 +55,7 @@ const frontend = path.join(__dirname, '../frontend');
 app.get('/app', (req, res) => res.sendFile('app.html', { root: frontend }));
 app.use(express.static(frontend));
 
+app.use((req,res,next)=>req.method==='GET'&&!req.path.startsWith('/api/')&&req.accepts('html')?res.status(404).sendFile('404.html',{root:frontend}):next());
 app.use((req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
 app.use((err, req, res, next) => {
   if (err.name === 'MulterError') return res.status(400).json({ message: 'Upload one card photo of up to 5 MB and check the form fields.' });
@@ -59,11 +63,20 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ success: false, message: err.status && err.status < 500 ? err.message : 'Server error.' });
 });
 
+let checkedEgress = false;
 async function connectDatabase() {
   try {
     await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
     console.log('Fliqo database connected');
   } catch (error) {
+    if (process.env.RAILWAY_ENVIRONMENT_ID && !checkedEgress) {
+      checkedEgress = true;
+      try {
+        const response = await fetch('https://api.ipify.org', {signal: AbortSignal.timeout(4000)});
+        const ip = (await response.text()).trim();
+        if (require('node:net').isIPv4(ip)) console.log('Railway outbound IPv4 for Atlas', ip);
+      } catch { console.warn('Outbound address lookup unavailable'); }
+    }
     const servers = [...(error.reason?.servers?.values() || [])];
     const codes = new Set(servers.map(({ error: serverError }) =>
       serverError?.cause?.code || serverError?.code || serverError?.name).filter(Boolean));
