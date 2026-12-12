@@ -70,3 +70,13 @@ body .switches button[aria-pressed=true],#account #coin-tabs button[aria-pressed
   #rates .format-option{padding:7px}
   #account #coin-tabs button{font-size:.76rem}
 }
+.amount-row{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:8px}
+.amount-row select{font-weight:bold}
+#coin-equivalent{color:var(--muted)}
+#coin-orders [role=timer]{border-radius:12px;background:var(--jade-active);color:var(--ink);padding:10px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+#coin-orders .cancel-quote,#close-profile .danger{background:#a8173b;color:white}
+#close-profile{width:min(92%,420px);padding:18px;border:0;background:var(--surface);color:var(--ink);border-radius:22px}
+#close-profile::backdrop{background:#10061dcc}
+#delete-form{display:grid;gap:10px}
+#delete-form :is(p,h2){margin:0}
+#delete-error{color:var(--jade-action)}

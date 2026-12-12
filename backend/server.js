@@ -33,6 +33,7 @@ app.use('/api/', (req, res, next) => {
   next();
 });
 
+app.delete('/api/auth/me', authLimiter);
 app.use('/api/passkeys',authLimiter,require('./routes/passkeys'));
 app.get('/device.js',(req,res)=>res.sendFile(path.join(__dirname,'node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js')));
 app.use('/api/auth',      require('./routes/auth'));

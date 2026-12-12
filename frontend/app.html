@@ -6,10 +6,11 @@
   <link rel="icon" href="/assets/fliqo-mark.svg">
   <title>Fliqo App · Gift card trading</title>
   <link rel="stylesheet" href="/palette.css">
-  <link rel="stylesheet" href="/app.css?v=exchange-1">
-  <script src="/app.js?v=exchange-1" defer></script>
-<script defer src="/device.js"></script><script defer src="/coins.js?v=2"></script><link rel="stylesheet" href="/refresh.css"><link rel="stylesheet" href="/entry.css"><script defer src="/welcome.js?v=2"></script><link rel="stylesheet" href="/exchange.css"></head>
+  <link rel="stylesheet" href="/app.css?v=receive-2">
+  <script src="/app.js?v=receive-2" defer></script>
+<script defer src="/device.js"></script><script defer src="/coins.js?v=3"></script><link rel="stylesheet" href="/refresh.css"><link rel="stylesheet" href="/entry.css"><script defer src="/welcome.js?v=3"></script><link rel="stylesheet" href="/exchange.css?v=3"><link rel="stylesheet" href="/splash.css"></head>
 <body>
+  <div id="brand-start" aria-hidden="true"><img src="/assets/fliqo-mark.svg" alt="">fliqo.</div>
 <dialog id="welcome" aria-labelledby="welcome-title">
 <div class="intro-head"><strong>fliqo<span>.</span></strong><button id="skip" type="button">Skip</button></div>
 <div id="intro-art" aria-hidden="true"><div class="art-stack"></div></div>
@@ -170,9 +171,9 @@
       <article class="history" data-panel="activity" hidden><h2 data-icon="card">Trade history</h2><ul id="trades"></ul></article>
       <article class="history" data-panel="activity" hidden><h2 data-icon="activity">Wallet activity</h2><ul id="transactions"></ul></article>
       <article data-panel="crypto" hidden>
-        <div class="switches" id="coin-tabs"><button value="sale" aria-pressed="true">Sell</button><button value="convert" aria-pressed="false">Convert</button><button value="orders" aria-pressed="false">Deposits</button></div>
+        <div class="switches" id="coin-tabs"><button value="sale" aria-pressed="true">Receive</button><button value="convert" aria-pressed="false">Convert</button><button value="orders" aria-pressed="false">Quotes</button></div>
         <section id="tab-sale">
-          <h2>Sell for naira</h2>
+          <h2>Receive crypto</h2>
           <form id="coin-sale">
             <div class="assets">
               <label><input type="radio" name="symbol" value="BTC" checked><b>₿</b>BTC</label>
@@ -180,14 +181,17 @@
               <label><input type="radio" name="symbol" value="USDT"><b>₮</b>USDT</label>
             </div>
             <div class="bid"><span id="network"></span><strong id="coin-prices"></strong><small id="bid-time"></small></div>
-            <label>Amount to sell<input name="amount" inputmode="decimal" placeholder="0.00" required pattern="[0-9]+([.][0-9]{1,8})?"></label>
+            <label>Enter amount
+              <span class="amount-row"><input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required>
+              <select aria-label="Amount currency" name="unit"><option value="USD">USD ($)</option><option value="coin">BTC</option></select></span></label>
+            <small id="coin-equivalent" aria-live="polite"></small>
             <div class="estimate">Estimated wallet credit<output id="coin-estimate" aria-live="polite">₦0.00</output>₦1,000 – ₦500,000</div>
             <small>Bank withdrawals are paused. Quotes assign a slightly smaller amount. Send the exact amount after fees for manual wallet credit.</small>
-            <button>Get 15-minute quote →</button>
+            <button>Get 15-minute quote</button>
           </form>
           <button id="refresh-bids" class="text-link">Refresh prices</button>
         </section>
-        <section id="tab-orders" hidden><h2>Your deposits</h2><div id="coin-orders"></div></section>
+        <section id="tab-orders" hidden><h2>Your quotes</h2><div id="coin-orders"></div></section>
         <section id="tab-convert" hidden><h2>Currency calculator</h2><form id="crypto-convert">
           <label>Amount<input name="amount" type="number" min="0.00000001" step="any" required></label>
           <label>From<select name="from"><option>BTC</option><option>ETH</option><option>USDT</option></select></label>
@@ -209,6 +213,17 @@
           <button>Save bank account</button>
         </form>
       </article>
+      <dialog id="close-profile" aria-labelledby="delete-title">
+        <form id="delete-form">
+          <h2 id="delete-title">Delete profile?</h2>
+          <p>This permanently removes your personal profile, bank details and passkeys. You will be signed out. Financial and support records are retained.</p>
+          <p>Resolve trades and empty your wallet first. Never cancel a quote you have paid.</p>
+          <label>Current password<input name="password" type="password" autocomplete="current-password" required></label>
+          <label>Type DELETE to confirm<input name="confirmation" required pattern="DELETE" autocomplete="off"></label>
+          <p role="alert" id="delete-error"></p>
+          <button type="button" id="keep-profile">Keep profile</button><button class="danger">Permanently delete</button>
+        </form>
+      </dialog>
       <section class="settings-home" data-panel="settings" hidden>
         <div class="profile-summary">
           <span class="profile-initial" id="profile-initial" aria-hidden="true">F</span>
@@ -221,7 +236,7 @@
           <a href="#identity" data-route="identity" data-icon="shield">Identity verification</a>
           <a href="#display" data-route="display" data-icon="sun">Display &amp; accessibility</a>
 
-          <button type="button" id="request-deletion" data-icon="trash">Request account deletion</button>
+          <button type="button" id="request-deletion" data-icon="trash">Delete profile</button>
 
           <button type="button" id="settings-logout" data-icon="logout">Log out</button>
         </div>

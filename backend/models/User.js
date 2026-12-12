@@ -11,6 +11,7 @@ const userSchema = new mongoose.Schema({
   avatar: { type: String, enum: ['initial', 'panda', 'fox', 'cat', 'joy', 'toni'], default: 'initial' },
   notificationsReadAt: Date,
   sessionVersion: { type: Number, default: 0 },
+  orderVersion: { type: Number, default: 0, select: false },
   password:      { type: String, required: true, minlength: 8 },
   tradePinHash: { type: String, select: false },
   walletBalance: { type: Number, default: 0, min: 0 },

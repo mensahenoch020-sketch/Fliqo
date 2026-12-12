@@ -37,7 +37,17 @@ function closeIntro(register){
 }
 if(!token && !readPreference('localStorage','fliqo-welcome') && entry.get('mode')!=='login'){
   renderSlide(0);
-  welcome.showModal();
+  const splash = $('brand-start');
+  const openIntro = () => {
+    if (!welcome.open && !token && !readPreference('localStorage','fliqo-welcome')) welcome.showModal();
+  };
+  if (!splash || getComputedStyle(splash).display === 'none') openIntro();
+  else {
+    splash.addEventListener('animationend', event => {
+      if (event.target === splash) openIntro();
+    });
+    setTimeout(openIntro, 1100);
+  }
 }
 $('skip').onclick=()=>closeIntro(signingUp);
 $('returning').onclick=()=>closeIntro(false);

@@ -7,7 +7,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
-const { emailConfigured, sendVerificationEmail } = require('../services/verification-email');
+const { emailConfigured, sendEmail, sendVerificationEmail } = require('../services/verification-email');
 
 function normalizeEmail(value) {
   if (typeof value !== 'string') return null;
@@ -60,7 +60,7 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Enter your name, email, phone number and password.' });
     if (password.length < 8 || Buffer.byteLength(password) > 72)
       return res.status(400).json({ success: false, message: 'Choose a password with at least 8 characters and no more than 72 bytes.' });
-    if (!emailConfigured())
+    if (!emailConfigured(email))
       return res.status(503).json({ success: false, message: 'Signup email delivery is temporarily unavailable.' });
     if (await User.exists({ $or: [{ phone: { $in: phoneVariants(phone, req.body.phone) } }, { signupEmail: email }] }))
       return res.status(409).json({ success: false, message: 'That phone or email is already registered. Log in to continue.' });
@@ -108,14 +108,14 @@ router.post('/verify-otp', async (req, res) => {
         ...pending, $and: [{ $or: match }]
       }, {
         $set: { isVerified: true }, $unset: { otp: 1, otpExpires: 1, otpSentAt: 1, otpAttempts: 1 }
-      }, { new: true, session });
+      }, { new: true, session }).select('+signupEmail');
 
       if (!verified) {
         await User.updateOne({ ...pending, $nor: match }, { $inc: { otpAttempts: 1 } }, { session });
         return null;
       }
       if (verified.referredBy) {
-        const referrer = await User.findByIdAndUpdate(verified.referredBy, {
+        const referrer = await User.findOneAndUpdate({_id:verified.referredBy,isActive:true}, {
           $inc: { referralEarnings: 500, walletBalance: 500, referralCount: 1 }
         }, { new: true, session });
         if (referrer) {
@@ -130,6 +130,7 @@ router.post('/verify-otp', async (req, res) => {
     });
 
     if (!user) return res.status(400).json({ success: false, message: 'Code invalid or expired. Request a new code if needed.' });
+    if (user.signupEmail) void sendEmail(user.signupEmail, 'welcome');
     res.json({ success: true, token: signToken(user._id, user.sessionVersion), user });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Server error.' });
@@ -173,7 +174,7 @@ router.post('/resend-otp', async (req, res) => {
     const target = { _id: userId, isVerified: false, isActive: true };
     const user = await User.findOne(target).select('+signupEmail');
     if (!user) return res.status(404).json({ success: false, message: 'Verification request not found.' });
-    if (user.signupEmail && !emailConfigured())
+    if (user.signupEmail && !emailConfigured(user.signupEmail))
       return res.status(503).json({ success: false, message: 'Signup email delivery is temporarily unavailable.' });
     const now = new Date();
     const code = randomInt(100000, 1000000).toString();
@@ -236,6 +237,7 @@ router.post('/password', protect, async (req, res, next) => {
     );
     if (!updated)
       return res.status(409).json({ message: 'Your account changed. Sign in again to retry.' });
+    if (req.user.signupEmail) void sendEmail(req.user.signupEmail, 'password');
     res.json({ token: signToken(updated._id, updated.sessionVersion), message: 'Password changed. Other sessions were signed out.' });
   } catch (error) {
     next(error);
@@ -251,13 +253,48 @@ router.patch('/me', protect, async (req, res) => {
     return res.status(400).json({ success: false, message: 'Enter a name and a valid email address or leave email blank.' });
   }
   try {
-    const user = await User.findByIdAndUpdate(req.user._id,
+    const user = await User.findOneAndUpdate({_id:req.user._id,isActive:true},
       { $set: { fullName: fullName.trim(), email: email.trim().toLowerCase(), ...(avatar === undefined ? {} : { avatar }) } },
       { new: true, runValidators: true }).select('fullName email phone isVerified avatar');
+    if (!user) return res.status(401).json({message:'Account closed.'});
     res.json({ success: true, user });
   } catch {
     res.status(500).json({ success: false, message: 'Profile could not be saved.' });
   }
 });
 
+// Retain ledger references, remove profile data and revoke every session.
+router.delete('/me', protect, async (req, res, next) => {
+  const id = req.user._id;
+  const { password, confirmation } = req.body;
+  if (req.user.role !== 'user') return res.status(403).json({message:'Transfer admin responsibilities before closing this profile.'});
+  if (confirmation !== 'DELETE' || typeof password !== 'string' || !password)
+    return res.status(400).json({message:'Enter your password and type DELETE.'});
+  try {
+    const user = await User.findById(id);
+    if (!user || !(await user.comparePassword(password)))
+      return res.status(400).json({message:'Check your password.'});
+    await mongoose.connection.transaction(async session => {
+      const pending = await mongoose.model('Trade').exists({
+        user:id, status:{$in:['pending','verifying','disputed']}
+      }).session(session);
+      const deposits = await mongoose.model('CryptoOrder').exists({
+        user:id, status:{$in:['open','review']}
+      }).session(session);
+      if (pending || deposits) throw Object.assign(new Error('Resolve active trades and cancel unpaid quotes first.'),{status:409});
+      const result = await User.updateOne(
+        {_id:id, isActive:true, role:'user', walletBalance:0, password:user.password},
+        {
+          $set:{isActive:false,isVerified:false,fullName:'Deleted profile',phone:'closed-'+id,
+            avatar:'initial',bankAccounts:[],rateAlerts:[],password:require('node:crypto').randomUUID()},
+          $unset:{email:1,signupEmail:1,kyc:1,otp:1,otpExpires:1,otpSentAt:1,otpAttempts:1,tradePinHash:1,lastLogin:1},
+          $inc:{sessionVersion:1}
+        }, {session});
+      if (!result.modifiedCount) throw Object.assign(new Error('Clear your wallet balance or contact support before closing your profile.'),{status:409});
+      for (const name of ['DeviceKey','PasskeyTicket'])
+        await mongoose.model(name).deleteMany({user:String(id)},{session});
+    });
+    res.json({success:true});
+  } catch (error) { next(error); }
+});
 module.exports = router;

@@ -1,3 +1,4 @@
+const createForActiveUser = require('../services/create-for-active-user');
 const mongoose = require('mongoose');
 const express = require('express');
 const router = express.Router();
@@ -59,7 +60,7 @@ router.post('/submit', protect, tradeLimiter, upload.single('cardImage'), async 
       cardImageUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
     }
 
-    const trade = await Trade.create({
+    const trade = await createForActiveUser(Trade, {
       user: req.user._id, cardType,
       cardSubType: cardSubType || 'physical',
       cardRegion: cardRegion || 'US',

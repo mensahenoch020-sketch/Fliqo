@@ -73,6 +73,7 @@ function list(id, rows, empty) {
 }
 
 function showGuest() {
+  $('close-profile').close();
   token = null;
   authenticated = false;
   writePreference('sessionStorage', 'fliqo-token', null);
@@ -660,6 +661,7 @@ action($('crypto-convert'), 'submit', async () => {
   const { amount, from, to } = Object.fromEntries(new FormData($('crypto-convert')));
   $('crypto-result').textContent = '';
   const { prices, asOf } = await api('/rates/crypto');
+  if (!prices[from] || !prices[to]) throw new Error('A fresh rate is unavailable for this pair.');
   const value = Number(amount) * prices[from] / prices[to];
   if (!Number.isFinite(value) || value <= 0) throw new Error('Enter a valid amount.');
   $('crypto-result').textContent = value.toLocaleString(undefined, { maximumFractionDigits: to === 'NGN' ? 2 : 8 }) +
@@ -1126,10 +1128,22 @@ setInterval(() => {
     void refreshNotifications();
 }, 90000);
 
-$('request-deletion').addEventListener('click', () => {
-  navigate('help');
-  $('support-form').elements.subject.value = 'Account deletion request';
-  $('support-form').elements.message.focus();
+const closeProfile = $('close-profile');
+$('request-deletion').onclick = () => {
+  $('delete-error').textContent = '';
+  closeProfile.showModal();
+};
+$('keep-profile').onclick = () => closeProfile.close();
+closeProfile.onclose = () => $('delete-form').reset();
+action($('delete-form'), 'submit', async () => {
+  try {
+    await api('/auth/me', Object.fromEntries(new FormData($('delete-form'))), true, 'DELETE');
+    closeProfile.close();
+    showGuest();
+    $('notice').textContent = 'Your profile has been deleted.';
+  } catch (error) {
+    $('delete-error').textContent = error.message;
+  }
 });
 action($('copy-referral'), 'click', async () => {
   await navigator.clipboard.writeText($('referral-link').value);

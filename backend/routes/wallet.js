@@ -64,6 +64,7 @@ router.post('/add-bank', protect, async (req, res) => {
       bankName, bankCode, accountNumber, accountName,
       isPrimary: isPrimary === true || user.bankAccounts.length === 0
     });
+    user.$where = {isActive:true};
     await user.save();
     res.json({ success: true, message: 'Bank account added.', bankAccounts: publicBanks(user.bankAccounts) });
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
@@ -75,6 +76,7 @@ router.delete('/bank/:id', protect, async (req, res) => {
     const user = await User.findById(req.user._id);
     user.bankAccounts = user.bankAccounts.filter(b => b._id.toString() !== req.params.id);
     if (user.bankAccounts.length && !user.bankAccounts.some(bank => bank.isPrimary)) user.bankAccounts[0].isPrimary = true;
+    user.$where = {isActive:true};
     await user.save();
     res.json({ success: true, message: 'Bank account removed.' });
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
