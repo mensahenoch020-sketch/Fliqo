@@ -1,0 +1,19 @@
+:root{--jade-canvas:#f2f2f4;--jade-surface:white;--jade-ink:#17141c;--jade-field:#f3f1f6;--jade-border:#e5e2ea;--jade-active:#f1e4ff;--jade-action:#7225b4;--jade-focus:#7d32c3;--jade-muted:#625d69}
+:root[data-theme=dark]{--jade-canvas:#080809;--jade-surface:#19181c;--jade-field:#25232b;--jade-border:#35323b;--jade-muted:#c5becd;--jade-active:#41295b;--jade-action:#d4acff;--jade-focus:#d4acff;--jade-on-action:#18092b}
+body[data-view=wallet] .site-header{display:flex;justify-content:space-between;max-width:41rem;margin:auto}
+body[data-view=wallet] .wallet-heading,#wallet-actions-title{display:none}
+body[data-view=wallet] #settings-nav{display:grid}
+#settings-nav img,.profile-initial img,.avatar-grid img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+#settings-nav,.profile-initial{padding:0;overflow:hidden}
+.avatar-grid{grid-template-columns:repeat(3,1fr);gap:12px}
+.avatar-grid label{padding:8px}
+.avatar-grid img{width:64px;height:64px}
+#greeting{font-size:1.75rem;letter-spacing:-.05em;margin:0 0 1.2rem;overflow-wrap:anywhere}
+.wallet-home .wallet{background:#ffda72;aspect-ratio:unset;height:14rem;border-radius:22px;box-shadow:none}
+.card-name{position:absolute;top:12px;left:20px;color:#241729;font-size:.85rem}
+.wallet-home .wallet-pocket{inset:42px 0 0;background:linear-gradient(115deg,#832bc9,#aa42df);border-radius:22px;padding:22px;text-shadow:none;display:grid;align-content:center}
+.wallet-home .wallet-pocket .cta{background:#121115;border:0;margin:0;padding:.6rem 1rem}
+.wallet-actions,.wallet-recent{background:var(--surface);border-radius:22px;padding:1rem;margin-top:1rem}
+.wallet-actions a{font-size:.76rem;padding:0;background:transparent;box-shadow:none;border:none}
+.wallet-actions a .app-icon{background:var(--field);color:var(--ink)!important;border:0;box-shadow:none}
+@media(max-width:760px){.signed-in .app-nav{position:fixed;inset:auto 4% calc(10px + env(safe-area-inset-bottom));width:92%;padding:5px;background:#111114;border:1px solid #333;border-radius:40px;box-shadow:0 6px 22px #0003;display:flex;transform:none}.signed-in .app-nav a{border-radius:40px;color:#ddd;background:transparent;box-shadow:none}.signed-in .app-nav a[aria-current=page]{background:white;color:#111}.signed-in .app-nav [data-route=sell] .app-icon{background:transparent;color:inherit;transform:none;width:20px;height:20px;padding:0;box-shadow:none;margin:0}.signed-in main{padding-bottom:8rem}}

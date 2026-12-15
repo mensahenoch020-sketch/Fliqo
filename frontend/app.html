@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="icon" href="/assets/fliqo-mark.svg">
+  <title>Fliqo App · Gift card trading</title>
+  <link rel="stylesheet" href="/palette.css">
+  <link rel="stylesheet" href="/app.css?v=account-1">
+  <script src="/app.js?v=account-1" defer></script>
+<script defer src="/device.js"></script><script defer src="/coins.js"></script><link rel="stylesheet" href="/refresh.css"><link rel="stylesheet" href="/entry.css"><script defer src="/welcome.js?v=2"></script></head>
+<body>
+<dialog id="welcome" aria-labelledby="welcome-title">
+<div class="intro-head"><strong>fliqo<span>.</span></strong><button id="skip" type="button">Skip</button></div>
+<div id="intro-art" aria-hidden="true"><div class="art-stack"></div></div>
+<div class="intro-content">
+<div id="progress" aria-label="Welcome slides"></div>
+<div aria-live="polite"><h1 id="welcome-title" tabindex="-1" autofocus></h1><p id="welcome-copy"></p></div>
+<button id="next-slide">Continue</button>
+<p class="existing">Already have an account? <button id="returning">Log in</button></p></div></dialog>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Fliqo home"><img src="/assets/fliqo-mark.svg" width="34" height="34" alt=""> fliqo<span class="brand-dot">.</span></a>
+    <button class="icon-button wallet-menu" type="button" aria-label="Open menu" data-route="more" data-icon="grid"></button>
+    <div class="wallet-heading"><strong>Wallet</strong><span>Balance and activity</span></div>
+    <div class="header-actions">
+      <button class="icon-button" id="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" data-icon="moon"></button>
+      <button class="icon-button" id="notification-nav" type="button" aria-label="Notifications" data-route="notifications" data-icon="bell" hidden></button>
+      <a class="avatar" id="settings-nav" href="#settings" aria-label="Profile and settings" data-route="settings" hidden>F</a>
+    </div>
+  </header>
+  <nav class="app-nav" aria-label="Main navigation" hidden>
+    <a href="#wallet" id="wallet-nav" data-route="wallet" data-icon="wallet">Home</a>
+    <a href="#market" data-route="market" data-icon="grid">Market</a>
+    <a href="#sell" id="sell-nav" data-route="sell" data-icon="plus" hidden>Sell</a>
+    <a href="#activity" id="activity-nav" data-route="activity" data-icon="activity" hidden>Activity</a>
+    <a href="#more" id="more-nav" data-route="more" data-icon="more" hidden>More</a>
+  </nav>
+  <main>
+    <noscript><p class="browser-note">Open Fliqo in Safari or Chrome with JavaScript enabled to sign in and view your wallet.</p></noscript>
+    <p id="notice" role="status"></p>
+    <section id="market" data-screen="market" hidden aria-labelledby="market-title">
+      <div class="section-heading">
+        <h2 id="market-title">Gift card market</h2>
+        <a class="text-link" href="#calculator" data-route="calculator">Rates</a>
+        <label class="search-label">Search cards<input id="card-search" type="search" placeholder="Search by brand"></label>
+      </div>
+      <div class="filters">
+        <label>Category<select id="category-filter"><option value="">All categories</option><option value="shopping">Shopping</option><option value="gaming">Gaming</option><option value="music">Music</option><option value="other">Other</option></select></label>
+        <label>Country<select id="region-filter"><option value="">All countries</option></select></label>
+      </div>
+      <p id="market-status" role="status">Loading card rates…</p>
+      <ul id="rates" class="card-grid"></ul>
+    </section>
+    <section id="calculator" data-screen="calculator" hidden aria-labelledby="calculator-title">
+      <form id="calculator-form">
+        <h2 id="calculator-title">Rate calculator</h2>
+        <div class="calculator-grid">
+          <label>Card brand<select name="cardType" required></select></label>
+          <label>Country<select name="region" required></select></label>
+          <label>Card format<select name="format"><option value="physical">Physical card</option><option value="ecode">E-code</option></select></label>
+          <label><span id="calculator-currency">Card amount</span><input name="amount" type="number" min="0.01" step="0.01" required></label>
+        </div>
+        <div class="amount-options" id="calculator-amount-options" role="group" aria-label="Suggested calculator amounts"></div>
+        <output id="calculator-result" aria-live="polite">Choose a card and enter its value.</output>
+        <p id="calculator-benchmark" aria-live="polite" hidden></p>
+      </form>
+    </section>
+    <section id="guest" data-screen="guest" aria-label="Account" tabindex="-1">
+      <div class="account-intro">
+        <img src="/assets/gift-cards.webp" alt="" width="850" height="567">
+        <div><h1>Gift cards to <em>naira.</em></h1>
+        <p>Sell gift cards and track every credit in your Fliqo wallet.</p></div>
+      </div>
+      <form id="auth">
+        <h2 id="auth-title">Welcome back</h2><div class="auth-tabs" role="group" aria-label="Account access">
+          <button type="button" id="login-mode" aria-pressed="true">Log in</button>
+          <button type="button" id="signup-mode" aria-pressed="false">Sign up</button>
+        </div>
+        <p id="account-gate" class="account-gate" hidden>Log in to view your balance and wallet activity.</p>
+        <label id="login-field">Email or phone number<input placeholder="you@example.com or 080…" name="identifier" autocomplete="username" autocapitalize="none" required></label>
+        <div id="signup-fields" hidden>
+          <label>Full name<input name="fullName" autocomplete="name" maxlength="100"></label>
+          <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254"></label>
+          <label>Phone number<input name="phone" type="tel" autocomplete="tel" placeholder="+234 801 234 5678"></label>
+        </div>
+        <label>Password<input placeholder="Enter your password" name="password" type="password" autocomplete="current-password" minlength="1" required></label>
+        <label id="confirm-password-field" hidden>Confirm password<input name="confirmPassword" type="password" autocomplete="new-password"></label>
+        <label class="show-password"><input id="show-password" type="checkbox"> Show password</label>
+        <button id="auth-submit">Log in</button><button id="device-login" type="button">Use a passkey</button>
+      </form>
+      <form id="verify" hidden>
+        <h2 id="verification-title">Verify your email</h2>
+        <p id="verification-help">Enter the six-digit code. It expires after 10 minutes.</p>
+        <label>Verification code<input name="otp" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+        <button>Verify and sign in</button>
+        <div class="verification-actions">
+          <button id="resend" type="button">Resend code</button>
+          <button id="verify-back" type="button">Back to log in</button>
+        </div>
+      </form>
+    </section>
+    <section id="account" aria-label="Trading account" tabindex="-1" hidden>
+      <div class="view-head">
+        <h1 id="view-title">Wallet</h1>
+      </div>
+      <section class="settings-menu" data-panel="more" hidden>
+
+
+        <a href="#banking" data-route="banking" data-icon="bank">Bank accounts</a>
+        <a href="#rewards" data-route="rewards" data-icon="gift">Referral rewards</a>
+
+        <a href="#help" data-route="help" data-icon="help">Support</a>
+        <a href="#admin" id="admin-nav" data-route="admin" data-icon="shield" hidden>Admin console</a>
+        <button id="logout" type="button" data-icon="logout" hidden>Log out</button>
+      </section>
+      <div class="wallet-home" data-panel="wallet">
+        <h1 id="greeting">Hello!</h1><article class="wallet"><strong class="card-name">Fliqo &nbsp; •••• &nbsp; NGN</strong>
+          <div class="wallet-pocket">
+            <h2>Available balance</h2>
+            <p id="balance">Loading…</p>
+            <div class="wallet-controls">
+              <a class="cta" href="#sell" data-route="sell" data-icon="plus">Sell a card</a>
+              <button class="icon-button" id="balance-toggle" type="button" data-icon="eye" aria-label="Hide balance" aria-pressed="false"></button>
+            </div>
+          </div>
+        </article>
+        <section class="wallet-actions" aria-labelledby="wallet-actions-title">
+          <h2 id="wallet-actions-title">Quick actions</h2>
+          <div>
+<a href="#calculator" data-route="calculator" data-icon="calculator">Rates</a>
+<a href="#banking" data-route="banking" data-icon="bank">Withdraw</a>
+<a href="#crypto" data-route="crypto" data-icon="wallet">Crypto</a>
+<a href="#rewards" data-route="rewards" data-icon="gift">Rewards</a>
+</div>
+        </section>
+        <section class="wallet-recent" aria-labelledby="wallet-recent-title">
+          <div class="wallet-section-title">
+            <h2 id="wallet-recent-title">Recent activity</h2>
+            <a class="text-link" href="#activity" data-route="activity">See all</a>
+          </div>
+          <ul id="wallet-recent"></ul>
+        </section>
+      </div>
+      <form id="trade" tabindex="-1" data-panel="sell" hidden>
+        <h2>Submit a card for review</h2>
+        <div class="trade-formats" role="group" aria-label="Card format">
+          <button type="button" data-trade-format="physical" aria-pressed="true">Physical card</button>
+          <button type="button" data-trade-format="ecode" aria-pressed="false">E-code</button>
+        </div>
+        <label hidden>Card<select name="cardType" required></select></label>
+        <label hidden>Country<select name="cardRegion" required></select></label>
+        <label hidden>Format<select name="cardSubType"><option value="physical">Physical card</option><option value="ecode">E-code</option></select></label>
+        <div class="picker-fields">
+          <button type="button" id="pick-brand" class="picker-trigger" aria-haspopup="dialog"><span>Gift card</span><strong id="selected-brand">Select a brand</strong></button>
+          <button type="button" id="pick-variant" class="picker-trigger" aria-haspopup="dialog"><span>Country and format</span><strong id="selected-variant">Select an option</strong></button>
+        </div>
+        <label><span id="amount-label">Card value</span><input name="denomination" type="number" min="0.01" step="0.01" required></label>
+        <div class="amount-options" id="trade-amount-options" role="group" aria-label="Suggested trade amounts"></div>
+        <p class="quote" id="quote" role="status">Choose a card, country and amount for an estimate.</p>
+        <label id="image-field" class="upload-field">Upload card photo
+          <span>Show the complete card clearly in one photo. Only include the card you are selling. An admin will review it before crediting your wallet. JPEG, PNG or WebP · Up to 5 MB</span>
+          <input name="cardImage" type="file" accept="image/jpeg,image/png,image/webp">
+          <img id="card-preview" alt="Preview of your card photo" hidden>
+        </label>
+        <label id="code-field" hidden>Card code<input name="cardCode" autocomplete="off"></label>
+        <label>Trade PIN (if enabled)<input name="pin" type="password" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"></label>
+        <button id="trade-submit" disabled>Submit trade</button>
+      </form>
+      <article class="history" data-panel="activity" hidden><h2 data-icon="card">Trade history</h2><ul id="trades"></ul></article>
+      <article class="history" data-panel="activity" hidden><h2 data-icon="activity">Wallet activity</h2><ul id="transactions"></ul></article>
+      <article data-panel="crypto" hidden>
+        <h2>Sell crypto</h2><p id="coin-prices"></p>
+<form id="coin-sale"><label>Network<select name="symbol"><option value="BTC">BTC · Bitcoin</option><option value="ETH">ETH · Ethereum</option><option value="USDT">USDT · TRON TRC20</option></select></label><label>Amount in coins<input name="amount" type="number" step="any" required min="0.00000001"></label><p>Each quote assigns a slightly smaller, unique amount to identify your payment. Send the exact amount shown. Admin review is required for naira wallet credit. Bank withdrawals are unavailable.</p><button>Get 15-minute quote</button></form><h3>Your deposits</h3><div id="coin-orders"></div><h3>Convert</h3>
+        <form id="crypto-convert">
+          <label>Amount<input name="amount" type="number" min="0.00000001" step="any" required></label>
+          <label>From<select name="from"><option>BTC</option><option>ETH</option><option>USDT</option></select></label>
+          <label>To<select name="to"><option>NGN</option><option>BTC</option><option>ETH</option><option>USDT</option></select></label>
+          <button>Convert</button><output id="crypto-result" aria-live="polite"></output>
+        </form><p>Indicative market prices. </p>
+      </article>
+      <article id="payouts" data-panel="banking" hidden>
+        <h2 data-icon="bank">Bank accounts</h2>
+        <p id="payout-status">Bank payouts are currently unavailable.</p>
+        <p>Fliqo deposit account numbers are not issued yet. Add your own Nigerian bank account for future withdrawals.</p>
+        <h3>Saved accounts</h3>
+        <ul id="bank-accounts" class="bank-list"></ul>
+        <form id="bank-form" class="inline-form">
+          <label>Bank<select name="bankCode" required></select></label>
+          <label>Account holder<input name="accountName" maxlength="100" required></label>
+          <label>Account number<input name="accountNumber" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required></label>
+          <button>Save bank account</button>
+        </form>
+      </article>
+      <section class="settings-home" data-panel="settings" hidden>
+        <div class="profile-summary">
+          <span class="profile-initial" id="profile-initial" aria-hidden="true">F</span>
+          <div><strong id="profile-name">Your account</strong><small id="profile-phone"></small></div>
+        </div>
+        <div class="settings-menu">
+          <a href="#profile" data-route="profile" data-icon="person">Profile</a>
+
+          <a href="#security" data-route="security" data-icon="lock">Security</a>
+          <a href="#identity" data-route="identity" data-icon="shield">Identity verification</a>
+          <a href="#display" data-route="display" data-icon="sun">Display &amp; accessibility</a>
+
+          <button type="button" id="request-deletion" data-icon="trash">Request account deletion</button>
+
+          <button type="button" id="settings-logout" data-icon="logout">Log out</button>
+        </div>
+      </section>
+      <section id="settings" aria-labelledby="settings-title" data-panel="profile" hidden>
+        <form id="profile-form">
+          <h2 id="settings-title">Profile</h2>
+          <label>Full name<input name="fullName" autocomplete="name" maxlength="100" required></label>
+          <fieldset class="avatar-grid"><legend>Profile picture</legend><label><input type="radio" name="avatar" value="initial"><img src="/assets/portraits/initial.png" alt="Portrait 1"></label><label><input type="radio" name="avatar" value="panda"><img src="/assets/portraits/panda.png" alt="Portrait 2"></label><label><input type="radio" name="avatar" value="fox"><img src="/assets/portraits/fox.png" alt="Portrait 3"></label><label><input type="radio" name="avatar" value="cat"><img src="/assets/portraits/cat.png" alt="Portrait 4"></label><label><input type="radio" name="avatar" value="joy"><img src="/assets/portraits/joy.png" alt="Portrait 5"></label><label><input type="radio" name="avatar" value="toni"><img src="/assets/portraits/toni.png" alt="Portrait 6"></label></fieldset><small>Notionists by Zoish, via DiceBear · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
+          <label>Contact email<input name="email" type="email" autocomplete="email" maxlength="254"></label>
+          <label>Phone number<input name="phone" readonly></label>
+          <button>Save profile</button>
+        </form>
+      </section>
+      <article data-panel="security" hidden>
+        <h2>Account security</h2>
+        <p id="phone-status"></p>
+        <form id="device-form"><h3>Face, fingerprint or device PIN</h3><p>Add a passkey to sign in with your device.</p><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><button>Add passkey</button></form><form id="trade-pin-form">
+          <h3>Trade PIN</h3><p>Require a six-digit PIN when submitting a gift card.</p>
+          <label>Current password<input type="password" name="password" autocomplete="current-password" required></label>
+          <label>New PIN<input type="password" name="pin" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+          <button>Save trade PIN</button>
+        </form>
+        <form id="change-password">
+          <h3>Change password</h3>
+          <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+          <label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label>Confirm new password<input name="confirmation" type="password" autocomplete="new-password" minlength="8" required></label>
+          <button>Update password</button>
+        </form>
+        <button type="button" id="security-logout" data-icon="logout">Log out of this device</button>
+      </article>
+      <article data-panel="display" hidden>
+        <h2>Appearance</h2>
+        <label>Theme<select id="appearance"><option value="system">Match device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <p>Fliqo follows your device’s reduced-motion setting.</p>
+      </article>
+      <article data-panel="identity" hidden>
+        <h2>Identity verification</h2>
+        <p id="identity-status"></p>
+        <p>NIN, BVN and ID checks will be available when Fliqo connects a verification provider. Keep those details out of support messages.</p>
+      </article>
+      <article data-panel="notifications" hidden>
+        <h2>Notifications</h2>
+
+        <div class="notification-actions">
+          <button id="refresh-notifications" type="button">Refresh</button>
+          <button id="read-notifications" type="button" disabled>Mark all as read</button>
+        </div>
+        <ul class="activity-list" id="notifications" aria-live="polite"></ul>
+      </article>
+      <article data-panel="rewards" hidden>
+        <h2>Referral rewards</h2>
+        <p id="reward-total"></p>
+        <label>Your referral link<input id="referral-link" readonly></label>
+        <button type="button" id="copy-referral">Copy link</button>
+      </article>
+      <article data-panel="help" hidden>
+        <h2 data-icon="help">Contact support</h2>
+        <form class="inline-form" id="support-form">
+          <label>Subject<input name="subject" maxlength="120" required></label>
+          <label>Message<textarea name="message" rows="4" maxlength="2000" required></textarea></label>
+          <button>Send message</button>
+        </form>
+      </article>
+      <article data-panel="help" hidden>
+        <h2>Your support messages</h2>
+        <div id="support-tickets"></div>
+      </article>
+      <article data-panel="admin" hidden><h2>Review crypto deposits</h2><div id="coin-review"></div></article><section id="operator" aria-labelledby="operator-title" data-panel="admin" hidden>
+        <h2 id="operator-title">Admin console</h2>
+        <section aria-labelledby="rate-preview-title">
+          <h3 id="rate-preview-title">Payout preview</h3>
+          <p>Market rates refresh every five minutes. Enter a deduction to preview draft rates after fees and margin. Previewing keeps customer prices unchanged.</p>
+          <label>Deduction from market quote (%)<input id="rate-preview-deduction" type="number" min="0" max="99.99" step="0.01" placeholder="Enter a percentage"></label>
+          <p id="rate-preview-status" role="status"></p>
+          <div id="rate-preview-rows"></div>
+        </section>
+        <form id="rate-editor">
+          <h3>Publish a rate</h3>
+          <label>Card brand<select name="cardType" required></select></label>
+          <label>Country<select name="region" required></select></label>
+          <label>Physical card rate<input name="physical" type="number" min="0" max="100000" step="0.01" required></label>
+          <label>E-code rate<input name="ecode" type="number" min="0" max="100000" step="0.01" required></label>
+          <p>Enter naira per unit of card currency. Enter 0 to disable a format.</p>
+          <button>Publish rate</button>
+        </form>
+        <form id="bulk-rate-editor">
+          <h3>Publish approved rates in bulk</h3>
+          <p>Paste a CSV with the header <code>cardType,region,physical,ecode</code>. Use the catalog codes and enter naira per unit of card currency. A rate of 0 disables that format.</p>
+          <label>Approved payout rates<textarea name="csv" rows="5" maxlength="12000" required></textarea></label>
+          <a href="/api/rates/catalog" target="_blank" rel="noopener">View card and region codes</a>
+          <button>Publish approved rates</button>
+        </form>
+        <article>
+          <h3>Pending trades</h3>
+          <button type="button" id="reload-trades">Refresh queue</button>
+          <div id="review-queue"></div>
+        </article>
+        <article><h3>Support inbox</h3><button type="button" id="reload-support">Refresh inbox</button><div id="support-inbox"></div></article>
+      </section>
+    </section>
+
+  </main>
+  <dialog id="trade-picker" class="picker-dialog" aria-labelledby="picker-title">
+    <div class="picker-head">
+      <h2 id="picker-title">Select gift card</h2>
+      <form method="dialog"><button type="submit">Close</button></form>
+    </div>
+    <label>Search options<input id="picker-search" type="search" autocomplete="off"></label>
+    <ul id="picker-results"></ul>
+  </dialog>
+
+</body>
+</html>

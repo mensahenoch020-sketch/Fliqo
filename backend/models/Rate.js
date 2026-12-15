@@ -9,6 +9,13 @@ const rateSchema = new mongoose.Schema({
     physical: { type: Number, default: 0 },
     ecode:    { type: Number, default: 0 },
   },
+  regionalRates: {
+    type: Map,
+    of: new mongoose.Schema({
+      physical: { type: Number, min: 0 },
+      ecode: { type: Number, min: 0 }
+    }, { _id: false })
+  },
   regions:    [String],
   isActive:   { type: Boolean, default: true },
   isFeatured: { type: Boolean, default: false },

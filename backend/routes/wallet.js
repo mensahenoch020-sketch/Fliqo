@@ -1,9 +1,28 @@
 const express = require('express');
 const router = express.Router();
-const axios = require('axios');
 const { protect } = require('../middleware/auth');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
+
+const banks = [
+    { name: 'GTBank',        code: '058' }, { name: 'Access Bank',  code: '044' },
+    { name: 'First Bank',    code: '011' }, { name: 'UBA',          code: '033' },
+    { name: 'Zenith Bank',   code: '057' }, { name: 'Fidelity Bank', code: '070' },
+    { name: 'Opay',          code: '999992'}, { name: 'Palmpay',    code: '999991'},
+    { name: 'Kuda Bank',     code: '090267'}, { name: 'Moniepoint',  code: '090405'},
+    { name: 'Wema Bank',     code: '035' }, { name: 'Union Bank',   code: '032' },
+    { name: 'Polaris Bank',  code: '076' }, { name: 'Sterling Bank', code: '232' },
+  ];
+
+router.get('/bank-accounts', protect, (req, res) => {
+  res.json({ success: true, bankAccounts: publicBanks(req.user.bankAccounts), withdrawalsEnabled: false });
+});
+
+function publicBanks(accounts) {
+  return accounts.map(({ _id, bankName, accountNumber, isPrimary }) => ({
+    _id, bankName, lastFour: accountNumber?.slice(-4), isPrimary
+  }));
+}
 
 // GET /api/wallet/balance
 router.get('/balance', protect, async (req, res) => {
@@ -25,32 +44,28 @@ router.get('/transactions', protect, async (req, res) => {
 
 // GET /api/wallet/banks
 router.get('/banks', protect, async (req, res) => {
-  const banks = [
-    { name: 'GTBank',        code: '058' }, { name: 'Access Bank',  code: '044' },
-    { name: 'First Bank',    code: '011' }, { name: 'UBA',          code: '033' },
-    { name: 'Zenith Bank',   code: '057' }, { name: 'Fidelity Bank', code: '070' },
-    { name: 'Opay',          code: '999992'}, { name: 'Palmpay',    code: '999991'},
-    { name: 'Kuda Bank',     code: '090267'}, { name: 'Moniepoint',  code: '090405'},
-    { name: 'Wema Bank',     code: '035' }, { name: 'Union Bank',   code: '032' },
-    { name: 'Polaris Bank',  code: '076' }, { name: 'Sterling Bank', code: '232' },
-  ];
   res.json({ success: true, banks });
 });
 
 // POST /api/wallet/add-bank
 router.post('/add-bank', protect, async (req, res) => {
   try {
-    const { bankName, bankCode, accountNumber, accountName, isPrimary } = req.body;
-    if (!bankName || !bankCode || !accountNumber || !accountName)
-      return res.status(400).json({ success: false, message: 'All bank fields required.' });
+    const { bankCode, accountNumber, accountName, isPrimary } = req.body;
+    const bankName = banks.find(bank => bank.code === bankCode)?.name;
+    if (!bankName || typeof accountNumber !== 'string' || !/^\d{10}$/.test(accountNumber) ||
+        typeof accountName !== 'string' || !accountName.trim() || accountName.length > 100)
+      return res.status(400).json({ success: false, message: 'Choose a bank and enter a valid account name and ten-digit number.' });
     const user = await User.findById(req.user._id);
-    if (isPrimary) user.bankAccounts.forEach(b => b.isPrimary = false);
+    if (user.bankAccounts.length >= 10) return res.status(400).json({ success: false, message: 'You can save up to 10 bank accounts.' });
+    if (user.bankAccounts.some(bank => bank.bankCode === bankCode && bank.accountNumber === accountNumber))
+      return res.status(409).json({ success: false, message: 'This account is already saved.' });
+    if (isPrimary === true) user.bankAccounts.forEach(b => b.isPrimary = false);
     user.bankAccounts.push({
       bankName, bankCode, accountNumber, accountName,
-      isPrimary: !!isPrimary || user.bankAccounts.length === 0
+      isPrimary: isPrimary === true || user.bankAccounts.length === 0
     });
     await user.save();
-    res.json({ success: true, message: 'Bank account added.', bankAccounts: user.bankAccounts });
+    res.json({ success: true, message: 'Bank account added.', bankAccounts: publicBanks(user.bankAccounts) });
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
 });
 
@@ -59,78 +74,15 @@ router.delete('/bank/:id', protect, async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
     user.bankAccounts = user.bankAccounts.filter(b => b._id.toString() !== req.params.id);
+    if (user.bankAccounts.length && !user.bankAccounts.some(bank => bank.isPrimary)) user.bankAccounts[0].isPrimary = true;
     await user.save();
     res.json({ success: true, message: 'Bank account removed.' });
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
 });
 
-// POST /api/wallet/withdraw
-router.post('/withdraw', protect, async (req, res) => {
-  try {
-    const { amount, bankAccountId } = req.body;
-    const withdrawAmount = parseInt(amount);
-    if (!withdrawAmount || withdrawAmount < 1000)
-      return res.status(400).json({ success: false, message: 'Minimum withdrawal is ₦1,000.' });
-
-    const user = await User.findById(req.user._id);
-    if (user.walletBalance < withdrawAmount)
-      return res.status(400).json({ success: false, message: 'Insufficient balance.' });
-
-    const bank = bankAccountId
-      ? user.bankAccounts.id(bankAccountId)
-      : user.bankAccounts.find(b => b.isPrimary);
-    if (!bank)
-      return res.status(400).json({ success: false, message: 'No bank account found. Please add one.' });
-
-    const balanceBefore = user.walletBalance;
-    user.walletBalance -= withdrawAmount;
-    await user.save();
-
-    const txRef = `FLQ-W-${Date.now()}`;
-    await Transaction.create({
-      user: user._id, type: 'debit', category: 'withdrawal',
-      amount: withdrawAmount, balanceBefore, balanceAfter: user.walletBalance,
-      description: `Withdrawal to ${bank.bankName} ****${bank.accountNumber.slice(-4)}`,
-      reference: txRef, status: 'pending'
-    });
-
-    // Flutterwave payout — only runs if real keys are configured
-    const flwKey = process.env.FLW_SECRET_KEY;
-    if (flwKey && !flwKey.includes('your_secret_key_here')) {
-      try {
-        await axios.post('https://api.flutterwave.com/v3/transfers', {
-          account_bank: bank.bankCode, account_number: bank.accountNumber,
-          amount: withdrawAmount, narration: `Fliqo - ${user.fullName}`,
-          currency: 'NGN', reference: txRef,
-          callback_url: `${process.env.BASE_URL}/api/wallet/withdrawal-callback`,
-          debit_currency: 'NGN'
-        }, { headers: { Authorization: `Bearer ${flwKey}` } });
-      } catch (flwErr) {
-        user.walletBalance += withdrawAmount;
-        await user.save();
-        console.error('FLW Error:', flwErr?.response?.data);
-        return res.status(500).json({ success: false, message: 'Payout failed. Balance restored.' });
-      }
-    } else {
-      console.log(`[DEV MODE] Withdrawal: ₦${withdrawAmount} → ${bank.bankName} ${bank.accountNumber}`);
-    }
-
-    res.json({
-      success: true,
-      message: 'Withdrawal initiated. Funds arrive within 60 seconds.',
-      reference: txRef, amount: withdrawAmount,
-      bank: `${bank.bankName} ****${bank.accountNumber.slice(-4)}`
-    });
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ success: false, message: 'Server error.' });
-  }
-});
-
-// POST /api/wallet/withdrawal-callback
-router.post('/withdrawal-callback', async (req, res) => {
-  console.log('FLW Webhook received:', req.body);
-  res.sendStatus(200);
+// Keep wallet balances intact until provider payouts can be reconciled.
+router.post('/withdraw', protect, (req, res) => {
+  res.status(503).json({ success: false, message: 'Bank withdrawals are currently unavailable.' });
 });
 
 module.exports = router;

@@ -5,7 +5,14 @@ const userSchema = new mongoose.Schema({
   fullName:      { type: String, required: true, trim: true },
   phone:         { type: String, required: true, unique: true, trim: true },
   email:         { type: String, trim: true, lowercase: true },
+  signupEmail:   { type: String, unique: true, sparse: true, select: false },
+  otpSentAt:     Date,
+  otpAttempts:   Number,
+  avatar: { type: String, enum: ['initial', 'panda', 'fox', 'cat', 'joy', 'toni'], default: 'initial' },
+  notificationsReadAt: Date,
+  sessionVersion: { type: Number, default: 0 },
   password:      { type: String, required: true, minlength: 8 },
+  tradePinHash: { type: String, select: false },
   walletBalance: { type: Number, default: 0, min: 0 },
   totalEarned:   { type: Number, default: 0 },
   kyc: {
@@ -62,8 +69,12 @@ userSchema.methods.comparePassword = function(pwd) {
 userSchema.methods.toJSON = function() {
   const obj = this.toObject();
   delete obj.password;
+  delete obj.tradePinHash;
   delete obj.otp;
   delete obj.otpExpires;
+  delete obj.otpSentAt;
+  delete obj.otpAttempts;
+  delete obj.signupEmail;
   return obj;
 };
 

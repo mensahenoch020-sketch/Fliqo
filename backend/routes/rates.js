@@ -1,7 +1,28 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const { protect, adminOnly } = require('../middleware/auth');
 const Rate = require('../models/Rate');
+const defaults = require('../services/card-catalog');
+const { currentBenchmark } = require('../services/card-benchmarks');
+const { countries, currencies, priceTrade } = require('../services/card-pricing');
+
+router.get('/crypto', require('./crypto').market);
+function sample(card,region,format){
+ for(const amount of [25,50,100,250,500,1000,10,200,300]){
+ const result=currentBenchmark(card,region,format,amount);
+ if(result.quote)return {rate:result.quote.ratePerUnit,amount};
+ }
+ return null;
+}
+router.get('/catalog', (req, res) => {
+  res.json({ cards: defaults.map(({ cardType, displayName, category, regions, photo }) => ({
+    cardType, displayName, category, regions, photo,
+    estimates: Object.fromEntries(regions.map(region => [region, Object.fromEntries(
+      ['physical', 'ecode'].map(format => [format, sample(cardType,region,format)])
+    )]))
+  })), countries, currencies });
+});
 
 // GET /api/rates  (public)
 router.get('/', async (req, res) => {
@@ -11,18 +32,101 @@ router.get('/', async (req, res) => {
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
 });
 
+router.get('/benchmark', (req, res) => {
+  const { cardType, region, subType, denomination } = req.query;
+  const card = defaults.find(item => item.cardType === cardType);
+  const amount = typeof denomination === 'string' ? Number(denomination) : NaN;
+  if (!card?.regions.includes(region) || !['physical', 'ecode'].includes(subType) ||
+      !Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ status: 'invalid' });
+  }
+  res.json(currentBenchmark(cardType, region, subType, amount));
+});
+
 // GET /api/rates/calculate?cardType=Amazon&denomination=100&subType=physical
 router.get('/calculate', async (req, res) => {
   try {
-    const { cardType, denomination, subType } = req.query;
-    if (!cardType || !denomination)
-      return res.status(400).json({ success: false, message: 'cardType and denomination required.' });
+    const { cardType, denomination, subType = 'physical', region = 'US' } = req.query;
+    if (typeof cardType !== 'string')
+      return res.status(400).json({ success: false, message: 'Choose a card.' });
     const rate = await Rate.findOne({ cardType, isActive: true });
     if (!rate) return res.status(404).json({ success: false, message: 'Card not found.' });
-    const ratePerDollar = subType === 'ecode' ? rate.rates.ecode : rate.rates.physical;
-    const nairaAmount = Math.round(parseFloat(denomination) * ratePerDollar);
-    res.json({ success: true, cardType, denomination: parseFloat(denomination), ratePerDollar, nairaAmount });
+    const quote = priceTrade(rate, region, subType, denomination);
+    if (!quote) return res.status(400).json({ success: false, message: 'No quote is available for that region, format or amount.' });
+    res.json({ success: true, cardType, ...quote, ratePerDollar: quote.ratePerUnit });
   } catch (e) { res.status(500).json({ success: false, message: 'Server error.' }); }
+});
+
+function validRateEntry(card, region, physical, ecode) {
+  return card?.regions.includes(region) &&
+    [physical, ecode].every(rate => Number.isFinite(rate) && rate >= 0 && rate <= 100000);
+}
+
+function catalogRateUpdate(card, region, physical, ecode, adminId) {
+  const { cardType, displayName, category, regions, isFeatured, sortOrder } = card;
+  const fields = { isActive: true, lastUpdatedBy: adminId };
+  const prices = { physical, ecode };
+  if (region === 'US') fields.rates = prices;
+  else fields['regionalRates.' + region] = prices;
+
+  return {
+    $set: fields,
+    $addToSet: { regions: { $each: regions } },
+    $setOnInsert: { cardType, displayName, category, isFeatured, sortOrder }
+  };
+}
+
+router.post('/catalog/bulk', protect, adminOnly, async (req, res, next) => {
+  const { csv } = req.body;
+  if (typeof csv !== 'string' || csv.length > 12000) {
+    return res.status(400).json({ message: 'Paste a CSV with up to 100 rate rows.' });
+  }
+  const lines = csv.trim().split(/\r?\n/);
+  if (lines.shift() !== 'cardType,region,physical,ecode' || !lines.length || lines.length > 100) {
+    return res.status(400).json({ message: 'Use the header cardType,region,physical,ecode followed by 1 to 100 rate rows.' });
+  }
+
+  const seen = new Set();
+  const operations = [];
+  for (const [index, line] of lines.entries()) {
+    const columns = line.split(',').map(value => value.trim());
+    const [type, region, physical, ecode] = columns;
+    const card = defaults.find(item => item.cardType === type);
+    const key = type + ':' + region;
+    if (columns.length !== 4 || ![physical, ecode].every(value => /^\d+(?:\.\d{1,2})?$/.test(value)) ||
+        !validRateEntry(card, region, Number(physical), Number(ecode)) || seen.has(key)) {
+      return res.status(400).json({ message: 'Check the card, region, rates and duplicates on CSV line ' + (index + 2) + '.' });
+    }
+    seen.add(key);
+    operations.push({ updateOne: {
+      filter: { cardType: type },
+      update: catalogRateUpdate(card, region, Number(physical), Number(ecode), req.user._id),
+      upsert: true
+    } });
+  }
+
+  try {
+    await mongoose.connection.transaction(session => Rate.bulkWrite(operations, { session, ordered: true }));
+    res.json({ success: true, count: operations.length });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/catalog/:cardType', protect, adminOnly, async (req, res) => {
+  const card = defaults.find(item => item.cardType === req.params.cardType);
+  const { region, physical, ecode } = req.body;
+  if (!validRateEntry(card, region, physical, ecode)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid card and region and enter two valid rates.' });
+  }
+  try {
+    const rate = await Rate.findOneAndUpdate({ cardType: card.cardType },
+      catalogRateUpdate(card, region, physical, ecode, req.user._id),
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: false });
+    res.json({ success: true, rate });
+  } catch {
+    res.status(500).json({ success: false, message: 'Rate could not be saved.' });
+  }
 });
 
 // PUT /api/rates/:id  (admin only)
@@ -37,28 +141,14 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
 // POST /api/rates/seed  (admin only — run once to populate rates)
 router.post('/seed', protect, adminOnly, async (req, res) => {
   try {
-    const defaults = [
-      { cardType:'Amazon',      displayName:'Amazon US',        category:'shopping', rates:{physical:885,ecode:870}, regions:['US','UK','CA'], isFeatured:true,  sortOrder:1  },
-      { cardType:'iTunes',      displayName:'iTunes / Apple',   category:'music',    rates:{physical:820,ecode:800}, regions:['US','UK','CA'], isFeatured:true,  sortOrder:2  },
-      { cardType:'Steam',       displayName:'Steam',            category:'gaming',   rates:{physical:790,ecode:775}, regions:['US','UK'],      isFeatured:true,  sortOrder:3  },
-      { cardType:'GooglePlay',  displayName:'Google Play',      category:'gaming',   rates:{physical:790,ecode:780}, regions:['US','UK'],      isFeatured:false, sortOrder:4  },
-      { cardType:'Xbox',        displayName:'Xbox',             category:'gaming',   rates:{physical:810,ecode:795}, regions:['US','UK'],      isFeatured:true,  sortOrder:5  },
-      { cardType:'PlayStation', displayName:'PlayStation',      category:'gaming',   rates:{physical:800,ecode:785}, regions:['US','UK'],      isFeatured:false, sortOrder:6  },
-      { cardType:'Target',      displayName:'Target',           category:'shopping', rates:{physical:770,ecode:760}, regions:['US'],           isFeatured:false, sortOrder:7  },
-      { cardType:'Walmart',     displayName:'Walmart',          category:'shopping', rates:{physical:760,ecode:750}, regions:['US'],           isFeatured:false, sortOrder:8  },
-      { cardType:'Sephora',     displayName:'Sephora',          category:'shopping', rates:{physical:760,ecode:745}, regions:['US'],           isFeatured:false, sortOrder:9  },
-      { cardType:'Nordstrom',   displayName:'Nordstrom',        category:'shopping', rates:{physical:730,ecode:720}, regions:['US'],           isFeatured:false, sortOrder:10 },
-      { cardType:'Nike',        displayName:'Nike',             category:'shopping', rates:{physical:740,ecode:730}, regions:['US'],           isFeatured:false, sortOrder:11 },
-      { cardType:'Uber',        displayName:'Uber',             category:'other',    rates:{physical:750,ecode:740}, regions:['US'],           isFeatured:false, sortOrder:12 },
-      { cardType:'RazerGold',   displayName:'Razer Gold',       category:'gaming',   rates:{physical:740,ecode:730}, regions:['US'],           isFeatured:false, sortOrder:13 },
-      { cardType:'eBay',        displayName:'eBay',             category:'shopping', rates:{physical:720,ecode:710}, regions:['US'],           isFeatured:false, sortOrder:14 },
-      { cardType:'BestBuy',     displayName:'Best Buy',         category:'shopping', rates:{physical:700,ecode:690}, regions:['US'],           isFeatured:false, sortOrder:15 },
-      { cardType:'FootLocker',  displayName:'Foot Locker',      category:'shopping', rates:{physical:710,ecode:700}, regions:['US'],           isFeatured:false, sortOrder:16 },
-      { cardType:'Amex',        displayName:'American Express', category:'other',    rates:{physical:750,ecode:740}, regions:['US'],           isFeatured:false, sortOrder:17 },
-    ];
-    await Rate.deleteMany({});
-    await Rate.insertMany(defaults);
-    res.json({ success: true, message: `${defaults.length} rates seeded successfully.` });
+    await Rate.bulkWrite(defaults.map(rate => ({
+      updateOne: {
+        filter: { cardType: rate.cardType },
+        update: { $setOnInsert: rate },
+        upsert: true
+      }
+    })));
+    res.json({ success: true, message: `${defaults.length} default rates checked.` });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
